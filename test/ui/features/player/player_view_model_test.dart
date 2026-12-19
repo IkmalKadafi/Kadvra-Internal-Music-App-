@@ -20,6 +20,9 @@ class _FakeAudioEngine implements AudioEngine {
   final _durController = StreamController<Duration>.broadcast();
   final _playingController = StreamController<bool>.broadcast();
   final _indexController = StreamController<int?>.broadcast();
+  final _completedController = StreamController<void>.broadcast();
+
+  void emitCompleted() => _completedController.add(null);
 
   final List<AudioQueueEntry> loadedEntries = [];
   int? lastInitialIndex;
@@ -38,6 +41,8 @@ class _FakeAudioEngine implements AudioEngine {
   Stream<bool> get playingStream => _playingController.stream;
   @override
   Stream<int?> get currentIndexStream => _indexController.stream;
+  @override
+  Stream<void> get completedStream => _completedController.stream;
 
   @override
   Future<void> loadQueue(
@@ -93,6 +98,7 @@ class _FakeAudioEngine implements AudioEngine {
     await _durController.close();
     await _playingController.close();
     await _indexController.close();
+    await _completedController.close();
   }
 }
 
@@ -336,6 +342,23 @@ void main() {
       expect(vm.currentTrack?.id, 't2');
       expect(vm.queue.map((t) => t.id).toList(), ['t1', 't2']);
       expect(vm.abLoop.pointA, isNull);
+    },
+  );
+
+  test(
+    'auto-advances to next un-cached track via JIT resolver when current track completes',
+    () async {
+      await vm.playTrack(t1, queue: [t1, t2]);
+      expect(vm.currentIndex, 0);
+      expect(resolver.resolveTrackCalls, 1);
+
+      engine.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.currentIndex, 1);
+      expect(vm.currentTrack?.id, 't2');
+      expect(resolver.resolveTrackCalls, 2);
     },
   );
 }

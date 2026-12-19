@@ -30,6 +30,8 @@ class _TestEngine implements AudioEngine {
   @override
   Stream<int?> get currentIndexStream => _idx.stream;
   @override
+  Stream<void> get completedStream => const Stream<void>.empty();
+  @override
   Future<void> loadQueue(
     List<AudioQueueEntry> entries, {
     int initialIndex = 0,

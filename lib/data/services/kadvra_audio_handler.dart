@@ -23,6 +23,7 @@ abstract class AudioEngine {
   Stream<Duration> get durationStream;
   Stream<bool> get playingStream;
   Stream<int?> get currentIndexStream;
+  Stream<void> get completedStream;
 
   Future<void> loadQueue(
     List<AudioQueueEntry> entries, {
@@ -47,11 +48,9 @@ class KadvraAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
   KadvraAudioHandler({
     AudioPlayer? player,
-    Future<void> Function()? onSkipToNext,
-    Future<void> Function()? onSkipToPrevious,
-  }) : _player = player ?? AudioPlayer(),
-       _onSkipToNext = onSkipToNext,
-       _onSkipToPrevious = onSkipToPrevious {
+    this.onSkipToNext,
+    this.onSkipToPrevious,
+  }) : _player = player ?? AudioPlayer() {
     unawaited(_configureSession());
     _player.playbackEventStream.map(_transformEvent).pipe(playbackState);
     _player.currentIndexStream.listen((index) {
@@ -63,14 +62,17 @@ class KadvraAudioHandler extends BaseAudioHandler
   }
 
   final AudioPlayer _player;
-  final Future<void> Function()? _onSkipToNext;
-  final Future<void> Function()? _onSkipToPrevious;
+  Future<void> Function()? onSkipToNext;
+  Future<void> Function()? onSkipToPrevious;
 
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration> get durationStream =>
       _player.durationStream.where((d) => d != null).cast<Duration>();
   Stream<bool> get playingStream => _player.playingStream;
   Stream<int?> get currentIndexStream => _player.currentIndexStream;
+  Stream<void> get completedStream => _player.processingStateStream
+      .where((state) => state == ProcessingState.completed)
+      .map((_) {});
 
   Future<void> _configureSession() async {
     final session = await AudioSession.instance;
@@ -158,12 +160,11 @@ class KadvraAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> skipToNext() =>
-      _onSkipToNext != null ? _onSkipToNext() : _player.seekToNext();
+      onSkipToNext != null ? onSkipToNext!() : _player.seekToNext();
 
   @override
-  Future<void> skipToPrevious() => _onSkipToPrevious != null
-      ? _onSkipToPrevious()
-      : _player.seekToPrevious();
+  Future<void> skipToPrevious() =>
+      onSkipToPrevious != null ? onSkipToPrevious!() : _player.seekToPrevious();
 
   @override
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
@@ -222,6 +223,9 @@ class KadvraAudioEngine implements AudioEngine {
 
   @override
   Stream<int?> get currentIndexStream => _handler.currentIndexStream;
+
+  @override
+  Stream<void> get completedStream => _handler.completedStream;
 
   @override
   Future<void> loadQueue(

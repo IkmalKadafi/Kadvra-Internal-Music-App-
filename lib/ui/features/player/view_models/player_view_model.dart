@@ -69,6 +69,18 @@ class PlayerViewModel extends ChangeNotifier {
         }
       }),
     );
+    _subs.add(
+      _audioEngine.completedStream.listen((_) {
+        if (_isLoading || _queue.isEmpty) return;
+        if (_repeatMode == KadvraRepeatMode.one) {
+          unawaited(seek(Duration.zero).then((_) => _audioEngine.play()));
+        } else if (_currentIndex + 1 < _queue.length) {
+          unawaited(skipToNext());
+        } else if (_repeatMode == KadvraRepeatMode.all) {
+          unawaited(playTrack(_queue.first, queue: _queue));
+        }
+      }),
+    );
   }
 
   final AudioEngine _audioEngine;

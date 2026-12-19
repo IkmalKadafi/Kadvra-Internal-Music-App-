@@ -83,6 +83,9 @@ Future<void> main() async {
     versionLookup: versionFinder,
     lyricsLoader: lyricsRepository,
   );
+  audioHandler.onSkipToNext = playerViewModel.skipToNext;
+  audioHandler.onSkipToPrevious = playerViewModel.skipToPrevious;
+
   final homeViewModel = HomeViewModel(
     trackRepository: trackRepository,
     settingsRepository: settingsRepository,
@@ -116,4 +119,8 @@ Future<void> main() async {
       },
     ),
   );
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    AndroidMediaStoreStorageService.requestRuntimePermissions();
+  });
 }

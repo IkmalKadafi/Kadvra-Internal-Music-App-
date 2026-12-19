@@ -39,6 +39,8 @@ class _StubAudioEngine implements AudioEngine {
   Stream<bool> get playingStream => _playing.stream;
   @override
   Stream<int?> get currentIndexStream => _idx.stream;
+  @override
+  Stream<void> get completedStream => const Stream<void>.empty();
 
   @override
   Future<void> loadQueue(

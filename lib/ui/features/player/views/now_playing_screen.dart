@@ -408,7 +408,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                           ? KadvraTheme.acidLime
                                           : KadvraTheme.textMuted,
                                     ),
-                                    onPressed: vm.setLoopB,
+                                    onPressed: () {
+                                      final ok = vm.setLoopB();
+                                      if (!ok && context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Atur Titik A terlebih dahulu dan pastikan Titik B setelah A',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
                                     child: Text(
                                       vm.abLoop.pointB != null
                                           ? 'B ${_formatDuration(vm.abLoop.pointB!)}'

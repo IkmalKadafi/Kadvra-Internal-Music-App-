@@ -16,6 +16,16 @@ class AndroidMediaStoreStorageService implements PublicMusicStorageService {
     'com.kadvra.kadvra/media_store',
   );
 
+  static Future<void> requestRuntimePermissions() async {
+    try {
+      await _channel.invokeMethod<bool>('requestAppPermissions');
+    } on MissingPluginException {
+      // Ignore on non-Android platforms or tests.
+    } on PlatformException {
+      // Non-fatal: playback still works without optional notification permission.
+    }
+  }
+
   @override
   Future<String> saveToPublicMusic({
     required String fileName,
