@@ -46,3 +46,33 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Sensitive environment files & credentials
+.env
+.env.*
+*.env
+!.env.example
+secrets.json
+credentials.json
+google-services.json
+GoogleService-Info.plist
+
+# Signing keys & certificates
+key.properties
+*.keystore
+*.jks
+*.pem
+*.key
+*.p12
+
+# Local SQLite databases & journals
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Binary release artifacts
+*.apk
+*.aab
