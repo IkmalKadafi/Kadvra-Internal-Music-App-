@@ -1,0 +1,52 @@
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+abstract class PublicMusicStorageService {
+  Future<String> saveToPublicMusic({
+    required String fileName,
+    required String mimeType,
+    required Uint8List bytes,
+  });
+}
+
+class AndroidMediaStoreStorageService implements PublicMusicStorageService {
+  static const MethodChannel _channel =
+      MethodChannel('com.kadvra.kadvra/media_store');
+
+  @override
+  Future<String> saveToPublicMusic({
+    required String fileName,
+    required String mimeType,
+    required Uint8List bytes,
+  }) async {
+    try {
+      final result = await _channel.invokeMethod<String>(
+        'saveToPublicMusic',
+        <String, Object>{
+          'fileName': fileName,
+          'mimeType': mimeType,
+          'bytes': bytes,
+        },
+      );
+      if (result != null && result.isNotEmpty) {
+        return result;
+      }
+    } on MissingPluginException {
+      // Fallback for non-Android hosts (tests/desktop).
+    } on PlatformException {
+      // Fallback to app external/documents Music/Kadvra directory.
+    }
+
+    final baseDir = await getApplicationDocumentsDirectory();
+    final targetDir = Directory(p.join(baseDir.path, 'Music', 'Kadvra'));
+    if (!targetDir.existsSync()) {
+      await targetDir.create(recursive: true);
+    }
+    final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._\- ]'), '_');
+    final file = File(p.join(targetDir.path, sanitized));
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+}
