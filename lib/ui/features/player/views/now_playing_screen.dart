@@ -68,6 +68,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               tooltip: 'Queue',
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
+                showDragHandle: true,
                 isScrollControlled: true,
                 builder: (_) => QueueSheet(viewModel: widget.viewModel),
               ),
@@ -160,7 +161,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Download Offline',
+                                    tooltip: vm.isDownloading
+                                        ? 'Sedang mengunduh lagu'
+                                        : (track.isPermanentDownload
+                                              ? 'Sudah diunduh offline'
+                                              : 'Unduh offline ke Music/Kadvra'),
                                     onPressed: vm.isDownloading
                                         ? null
                                         : () async {
@@ -199,11 +204,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                 ],
                               ),
                               const SizedBox(height: 12),
-                              Slider(
-                                value: totalMs > 0 ? posMs : 0.0,
-                                max: totalMs > 0 ? totalMs : 1.0,
-                                onChanged: (val) => vm.seek(
-                                  Duration(milliseconds: val.round()),
+                              Semantics(
+                                label: 'Posisi putar',
+                                child: Slider(
+                                  value: totalMs > 0 ? posMs : 0.0,
+                                  max: totalMs > 0 ? totalMs : 1.0,
+                                  semanticFormatterCallback: (val) =>
+                                      '${_formatDuration(Duration(milliseconds: val.round()))} dari ${_formatDuration(vm.duration)}',
+                                  onChanged: (val) => vm.seek(
+                                    Duration(milliseconds: val.round()),
+                                  ),
                                 ),
                               ),
                               Padding(
@@ -224,14 +234,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  IconButton(
-                                    tooltip: 'Shuffle',
-                                    onPressed: vm.toggleShuffle,
-                                    icon: Icon(
-                                      Icons.shuffle_rounded,
-                                      color: vm.shuffleEnabled
-                                          ? activeScheme.primary
-                                          : activeScheme.onSurfaceVariant,
+                                  Semantics(
+                                    toggled: vm.shuffleEnabled,
+                                    child: IconButton(
+                                      tooltip: vm.shuffleEnabled
+                                          ? 'Acak: Aktif'
+                                          : 'Acak: Mati',
+                                      onPressed: vm.toggleShuffle,
+                                      icon: Icon(
+                                        Icons.shuffle_rounded,
+                                        color: vm.shuffleEnabled
+                                            ? activeScheme.primary
+                                            : activeScheme.onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
                                   IconButton(
@@ -265,7 +280,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                     icon: const Icon(Icons.skip_next_rounded),
                                   ),
                                   IconButton(
-                                    tooltip: 'Repeat',
+                                    tooltip: switch (vm.repeatMode) {
+                                      KadvraRepeatMode.off => 'Ulangi: Mati',
+                                      KadvraRepeatMode.all => 'Ulangi: Semua',
+                                      KadvraRepeatMode.one =>
+                                        'Ulangi: Satu lagu',
+                                    },
                                     onPressed: vm.cycleRepeatMode,
                                     icon: Icon(
                                       vm.repeatMode == KadvraRepeatMode.one
@@ -320,6 +340,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                       vm.loadVersionsForCurrentTrack();
                                       showModalBottomSheet<void>(
                                         context: context,
+                                        showDragHandle: true,
                                         isScrollControlled: true,
                                         builder: (_) =>
                                             VersionsSheet(viewModel: vm),
@@ -334,6 +355,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   FilledButton.tonalIcon(
                                     onPressed: () => showModalBottomSheet<void>(
                                       context: context,
+                                      showDragHandle: true,
                                       isScrollControlled: true,
                                       builder: (_) =>
                                           DspControlsSheet(viewModel: vm),
@@ -347,6 +369,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   FilledButton.tonalIcon(
                                     onPressed: () => showModalBottomSheet<void>(
                                       context: context,
+                                      showDragHandle: true,
                                       isScrollControlled: true,
                                       builder: (_) =>
                                           BilingualLyricsSheet(viewModel: vm),

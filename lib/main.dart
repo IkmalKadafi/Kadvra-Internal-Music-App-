@@ -93,6 +93,7 @@ Future<void> main() async {
   final importViewModel = PlaylistImportViewModel(importer: playlistImporter);
   final settingsViewModel = SettingsViewModel(
     settingsRepository: settingsRepository,
+    onQuotaChanged: offlineStorage.enforceCacheQuota,
   );
 
   runApp(
@@ -103,6 +104,13 @@ Future<void> main() async {
       libraryViewModel: libraryViewModel,
       importViewModel: importViewModel,
       settingsViewModel: settingsViewModel,
+      onDownloadTrack: (track) async {
+        try {
+          return await offlineStorage.downloadPermanently(track);
+        } catch (_) {
+          return null;
+        }
+      },
     ),
   );
 }

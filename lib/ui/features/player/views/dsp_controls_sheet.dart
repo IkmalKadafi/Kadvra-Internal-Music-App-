@@ -28,10 +28,12 @@ class DspControlsSheet extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        'Tempo & Pitch',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Tempo & Pitch',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -56,13 +58,18 @@ class DspControlsSheet extends StatelessWidget {
                     ),
                   ],
                 ),
-                Slider(
-                  value: dsp.tempo,
-                  min: DspSettings.minTempo,
-                  max: DspSettings.maxTempo,
-                  divisions: 15, // (1.50 - 0.75) / 0.05 = 15
-                  label: '${dsp.tempo.toStringAsFixed(2)}x',
-                  onChanged: viewModel.setTempo,
+                Semantics(
+                  label: 'Tempo pemutaran',
+                  child: Slider(
+                    value: dsp.tempo,
+                    min: DspSettings.minTempo,
+                    max: DspSettings.maxTempo,
+                    divisions: 15, // (1.50 - 0.75) / 0.05 = 15
+                    label: '${dsp.tempo.toStringAsFixed(2)}x',
+                    semanticFormatterCallback: (val) =>
+                        '${val.toStringAsFixed(2)}x',
+                    onChanged: viewModel.setTempo,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -78,13 +85,20 @@ class DspControlsSheet extends StatelessWidget {
                     ),
                   ],
                 ),
-                Slider(
-                  value: dsp.pitchSemitones.toDouble(),
-                  min: DspSettings.minPitchSemitones.toDouble(),
-                  max: DspSettings.maxPitchSemitones.toDouble(),
-                  divisions: 12,
-                  label: pitchLabel,
-                  onChanged: (v) => viewModel.setPitchSemitones(v.round()),
+                Semantics(
+                  label: 'Nada (pitch)',
+                  child: Slider(
+                    value: dsp.pitchSemitones.toDouble(),
+                    min: DspSettings.minPitchSemitones.toDouble(),
+                    max: DspSettings.maxPitchSemitones.toDouble(),
+                    divisions: 12,
+                    label: pitchLabel,
+                    semanticFormatterCallback: (val) {
+                      final r = val.round();
+                      return r > 0 ? '+$r semitone' : '$r semitone';
+                    },
+                    onChanged: (v) => viewModel.setPitchSemitones(v.round()),
+                  ),
                 ),
               ],
             );

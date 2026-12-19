@@ -64,6 +64,14 @@ void main() {
         ),
         throwsArgumentError,
       );
+      expect(
+        () => trackRepo.upsertTrack(
+          sampleTrack('itunes:103').copyWith(
+            resolvedSourceId: 'https://rr1---sn.googlevideo.com/expired',
+          ),
+        ),
+        throwsArgumentError,
+      );
     });
 
     test('increments playCount and updates lastPlayedAt', () async {

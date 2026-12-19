@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:kadvra/ui/core/widgets/track_artwork.dart';
 import 'package:kadvra/ui/features/player/view_models/player_view_model.dart';
@@ -21,11 +22,14 @@ class QueueSheet extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Antrean Putar (${queue.length})',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Antrean Putar (${queue.length})',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 if (queue.isEmpty)
@@ -65,9 +69,30 @@ class QueueSheet extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: ReorderableDragStartListener(
-                            index: index,
-                            child: const Icon(Icons.drag_handle_rounded),
+                          trailing: Semantics(
+                            label: 'Geser untuk mengurutkan ${track.title}',
+                            customSemanticsActions: {
+                              if (index > 0)
+                                const CustomSemanticsAction(
+                                  label: 'Geser ke atas',
+                                ): () =>
+                                    viewModel.reorderQueue(index, index - 1),
+                              if (index < queue.length - 1)
+                                const CustomSemanticsAction(
+                                  label: 'Geser ke bawah',
+                                ): () =>
+                                    viewModel.reorderQueue(index, index + 1),
+                            },
+                            child: ReorderableDragStartListener(
+                              index: index,
+                              child: const SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Center(
+                                  child: Icon(Icons.drag_handle_rounded),
+                                ),
+                              ),
+                            ),
                           ),
                           onTap: () {
                             Navigator.of(context).pop();

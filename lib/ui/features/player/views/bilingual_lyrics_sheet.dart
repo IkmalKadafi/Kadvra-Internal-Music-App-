@@ -95,6 +95,7 @@ class _BilingualLyricsSheetState extends State<BilingualLyricsSheet> {
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 8,
                     children: [
                       ActionChip(
                         avatar: const Icon(Icons.flag_outlined, size: 16),
@@ -135,48 +136,56 @@ class _BilingualLyricsSheetState extends State<BilingualLyricsSheet> {
                                   : null;
                               final isCurrent = index == activeIdx;
 
-                              return InkWell(
-                                onTap: () => vm.seek(line.timestamp),
-                                borderRadius: BorderRadius.circular(10),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                    horizontal: 8,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        line.text,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              fontWeight: isCurrent
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w400,
-                                              color: isCurrent
-                                                  ? scheme.primary
-                                                  : scheme.onSurface,
-                                            ),
+                              return MergeSemantics(
+                                child: Semantics(
+                                  button: true,
+                                  selected: isCurrent,
+                                  hint: 'Ketuk untuk lompat ke lirik ini',
+                                  child: InkWell(
+                                    onTap: () => vm.seek(line.timestamp),
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                        horizontal: 8,
                                       ),
-                                      if (translated != null &&
-                                          translated.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          translated,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.copyWith(
-                                                color: isCurrent
-                                                    ? scheme.onSurface
-                                                    : scheme.onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
-                                    ],
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            line.text,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium
+                                                ?.copyWith(
+                                                  fontWeight: isCurrent
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w400,
+                                                  color: isCurrent
+                                                      ? scheme.primary
+                                                      : scheme.onSurface,
+                                                ),
+                                          ),
+                                          if (translated != null &&
+                                              translated.isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              translated,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    color: isCurrent
+                                                        ? scheme.onSurface
+                                                        : scheme
+                                                              .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               );

@@ -87,7 +87,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 8),
-                            LinearProgressIndicator(value: usedRatio),
+                            LinearProgressIndicator(
+                              value: usedRatio,
+                              semanticsLabel: 'Penggunaan cache LRU',
+                              semanticsValue: '${(usedRatio * 100).round()}%',
+                            ),
                             const SizedBox(height: 6),
                             Text(
                               '${_formatBytes(vm.totalCacheBytes)} dari ${_formatBytes(vm.cacheQuotaBytes)} terpakai',
@@ -102,6 +106,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     FilledButton.tonalIcon(
                       onPressed: () => showModalBottomSheet<void>(
                         context: context,
+                        showDragHandle: true,
                         isScrollControlled: true,
                         builder: (_) => PlaylistImportSheet(
                           viewModel: widget.importViewModel,

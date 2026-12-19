@@ -50,6 +50,7 @@ class OfflineStorageRepository implements AutoCacheHook {
   final PublicMusicStorageService _publicStorageService;
   final http.Client _httpClient;
   final Future<Directory> Function() _cacheDirectoryProvider;
+  final Set<String> _inFlightAutoCaches = <String>{};
 
   String _sanitizeFilename(String raw) {
     final cleaned = raw.replaceAll(RegExp(r'[^a-zA-Z0-9._\- ]'), '_').trim();
@@ -57,10 +58,9 @@ class OfflineStorageRepository implements AutoCacheHook {
   }
 
   Future<Uint8List> _downloadBytes(String url, String userAgent) async {
-    final res = await _httpClient.get(
-      Uri.parse(url),
-      headers: {'User-Agent': userAgent},
-    );
+    final res = await _httpClient
+        .get(Uri.parse(url), headers: {'User-Agent': userAgent})
+        .timeout(const Duration(seconds: 30));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw HttpException('Download failed with HTTP ${res.statusCode}');
     }
@@ -135,39 +135,50 @@ class OfflineStorageRepository implements AutoCacheHook {
 
   @override
   Future<bool> checkAndAutoCache(String trackId) async {
+    if (_inFlightAutoCaches.contains(trackId)) return false;
     final track = await _trackRepository.getTrackById(trackId);
     if (track == null) return false;
     if (track.playCount <= autoCachePlayThreshold) return false;
 
     if (track.isPermanentDownload) return false;
-    if (track.hasLocalFile && File(track.localFilePath!).existsSync()) {
+    final existingPath = track.localFilePath;
+    if (existingPath != null &&
+        existingPath.isNotEmpty &&
+        (existingPath.startsWith('content://') ||
+            File(existingPath).existsSync())) {
       return false;
     }
 
-    final resolved = track.resolvedSourceId != null
-        ? await _streamResolver.resolveBySourceId(track.resolvedSourceId!)
-        : await _streamResolver.resolveForTrack(track);
+    _inFlightAutoCaches.add(trackId);
+    try {
+      final resolved = track.resolvedSourceId != null
+          ? await _streamResolver.resolveBySourceId(track.resolvedSourceId!)
+          : await _streamResolver.resolveForTrack(track);
 
-    final userAgent = await _settingsRepository.getUserAgent();
-    final rawAudio = await _downloadBytes(resolved.url, userAgent);
-    final ext = resolved.container == 'opus' ? 'opus' : 'm4a';
-    final cacheDir = await _cacheDirectoryProvider();
-    final filePath = p.join(
-      cacheDir.path,
-      '${_sanitizeFilename(track.id)}.$ext',
-    );
-    final file = File(filePath);
-    await file.writeAsBytes(rawAudio, flush: true);
+      final userAgent = await _settingsRepository.getUserAgent();
+      final rawAudio = await _downloadBytes(resolved.url, userAgent);
+      final ext = resolved.container == 'opus' ? 'opus' : 'm4a';
+      final cacheDir = await _cacheDirectoryProvider();
+      final filePath = p.join(
+        cacheDir.path,
+        '${_sanitizeFilename(track.id)}.$ext',
+      );
+      final tmpFile = File('$filePath.tmp');
+      await tmpFile.writeAsBytes(rawAudio, flush: true);
+      await tmpFile.rename(filePath);
 
-    await _trackRepository.updateLocalStorage(
-      track.id,
-      localFilePath: filePath,
-      isPermanentDownload: false,
-      cacheSizeBytes: rawAudio.length,
-    );
+      await _trackRepository.updateLocalStorage(
+        track.id,
+        localFilePath: filePath,
+        isPermanentDownload: false,
+        cacheSizeBytes: rawAudio.length,
+      );
 
-    await enforceCacheQuota();
-    return true;
+      await enforceCacheQuota();
+      return true;
+    } finally {
+      _inFlightAutoCaches.remove(trackId);
+    }
   }
 
   Future<int> enforceCacheQuota() async {

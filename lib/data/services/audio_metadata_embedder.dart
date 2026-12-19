@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 /// Pure-Dart non-DRM audio metadata & cover art embedder for `.m4a` (ISO-BMFF)
-/// and `.opus` (Ogg VorbisComment / WebM fallback).
+/// and `.opus` (Ogg VorbisComment with multi-page packet continuation).
 class AudioMetadataEmbedder {
   const AudioMetadataEmbedder();
 
@@ -153,11 +153,11 @@ class AudioMetadataEmbedder {
         var entryOff = payloadStart + 8;
         for (var i = 0; i < count && entryOff + 4 <= payloadEnd; i++) {
           final entryBd = ByteData.sublistView(bytes, entryOff, entryOff + 4);
-          entryBd.setUint32(
-            0,
-            entryBd.getUint32(0, Endian.big) + delta,
-            Endian.big,
-          );
+          final shifted = entryBd.getUint32(0, Endian.big) + delta;
+          if (shifted < 0 || shifted > 0xFFFFFFFF) {
+            throw RangeError('MP4 stco offset overflow: $shifted');
+          }
+          entryBd.setUint32(0, shifted, Endian.big);
           entryOff += 4;
         }
       } else if (type == 'co64' && payloadStart + 8 <= payloadEnd) {
@@ -193,6 +193,7 @@ class AudioMetadataEmbedder {
   }) {
     var moovStart = -1;
     var moovSize = -1;
+    var moovHeaderLen = 8;
     var mdatStart = -1;
     var offset = 0;
 
@@ -218,17 +219,18 @@ class AudioMetadataEmbedder {
       if (type == 'moov') {
         moovStart = offset;
         moovSize = size;
+        moovHeaderLen = headerLen;
       } else if (type == 'mdat' && mdatStart == -1) {
         mdatStart = offset;
       }
       offset += size;
     }
 
-    if (moovStart == -1 || moovSize <= 8) return audioBytes;
+    if (moovStart == -1 || moovSize <= moovHeaderLen) return audioBytes;
 
     // Strip any existing top-level udta inside moov to avoid duplicate tags.
     final moovInner = BytesBuilder(copy: false);
-    var childOff = moovStart + 8;
+    var childOff = moovStart + moovHeaderLen;
     final moovEnd = moovStart + moovSize;
     while (childOff + 8 <= moovEnd) {
       final cBd = ByteData.sublistView(audioBytes, childOff, childOff + 8);
@@ -236,8 +238,18 @@ class AudioMetadataEmbedder {
       final cType = String.fromCharCodes(
         audioBytes.sublist(childOff + 4, childOff + 8),
       );
-      if (cSize == 0) cSize = moovEnd - childOff;
-      if (cSize < 8 || childOff + cSize > moovEnd) break;
+      var cHeaderLen = 8;
+      if (cSize == 1 && childOff + 16 <= moovEnd) {
+        cSize = ByteData.sublistView(
+          audioBytes,
+          childOff + 8,
+          childOff + 16,
+        ).getUint64(0, Endian.big);
+        cHeaderLen = 16;
+      } else if (cSize == 0) {
+        cSize = moovEnd - childOff;
+      }
+      if (cSize < cHeaderLen || childOff + cSize > moovEnd) break;
       if (cType != 'udta') {
         moovInner.add(audioBytes.sublist(childOff, childOff + cSize));
       }
@@ -270,7 +282,7 @@ class AudioMetadataEmbedder {
   }
 
   // ---------------------------------------------------------------------------
-  // Ogg Opus VorbisComment + METADATA_BLOCK_PICTURE
+  // Ogg Opus VorbisComment + METADATA_BLOCK_PICTURE (multi-page safe)
   // ---------------------------------------------------------------------------
 
   Uint8List _encodePictureBlock(Uint8List imageBytes, String mime) {
@@ -292,26 +304,103 @@ class AudioMetadataEmbedder {
     return out.toBytes();
   }
 
-  Uint8List _buildOggPage(Uint8List headerTemplate, Uint8List payload) {
-    final lacing = <int>[];
-    var remaining = payload.length;
-    while (remaining >= 255) {
-      lacing.add(255);
-      remaining -= 255;
-    }
-    lacing.add(remaining);
-
+  Uint8List _finalizeOggPage({
+    required int headerType,
+    required List<int> granuleBytes,
+    required List<int> serialBytes,
+    required int sequenceNumber,
+    required List<int> segmentTable,
+    required Uint8List bodyBytes,
+  }) {
     final page = BytesBuilder(copy: false)
-      ..add(headerTemplate.sublist(0, 22))
-      ..add(const [0, 0, 0, 0]) // CRC zeroed before computation
-      ..addByte(lacing.length)
-      ..add(lacing)
-      ..add(payload);
+      ..add(utf8.encode('OggS'))
+      ..addByte(0) // capture version
+      ..addByte(headerType)
+      ..add(granuleBytes)
+      ..add(serialBytes)
+      ..add(
+        (ByteData(
+          4,
+        )..setUint32(0, sequenceNumber, Endian.little)).buffer.asUint8List(),
+      )
+      ..add(const [0, 0, 0, 0]) // CRC placeholder
+      ..addByte(segmentTable.length)
+      ..add(segmentTable)
+      ..add(bodyBytes);
 
     final bytes = page.toBytes();
     final crc = _oggCrc32(bytes);
     ByteData.sublistView(bytes, 22, 26).setUint32(0, crc, Endian.little);
     return bytes;
+  }
+
+  /// Splits an Ogg packet of arbitrary size into valid pages (<= 255 segments
+  /// / 65,025 bytes each) with continuation flags and contiguous sequence numbers.
+  List<Uint8List> _buildOggPacketPages({
+    required List<int> serialBytes,
+    required int startSequence,
+    required Uint8List packet,
+  }) {
+    final allSegments = <int>[];
+    var remaining = packet.length;
+    while (remaining >= 255) {
+      allSegments.add(255);
+      remaining -= 255;
+    }
+    allSegments.add(remaining);
+
+    final pages = <Uint8List>[];
+    var segOffset = 0;
+    var byteOffset = 0;
+    var seq = startSequence;
+
+    while (segOffset < allSegments.length) {
+      final isContinuation = pages.isNotEmpty;
+      final segEnd = (segOffset + 255 < allSegments.length)
+          ? segOffset + 255
+          : allSegments.length;
+      final pageSegs = allSegments.sublist(segOffset, segEnd);
+      var chunkLen = 0;
+      for (final s in pageSegs) {
+        chunkLen += s;
+      }
+      final isLastPage = segEnd >= allSegments.length;
+      final chunk = packet.sublist(byteOffset, byteOffset + chunkLen);
+
+      pages.add(
+        _finalizeOggPage(
+          headerType: isContinuation ? 0x01 : 0x00,
+          granuleBytes: isLastPage
+              ? List<int>.filled(8, 0)
+              : List<int>.filled(8, 0xFF),
+          serialBytes: serialBytes,
+          sequenceNumber: seq,
+          segmentTable: pageSegs,
+          bodyBytes: chunk,
+        ),
+      );
+
+      segOffset = segEnd;
+      byteOffset += chunkLen;
+      seq++;
+    }
+    return pages;
+  }
+
+  Uint8List _renumberOggPage(Uint8List rawPage, int sequenceNumber) {
+    final copy = Uint8List.fromList(rawPage);
+    ByteData.sublistView(
+      copy,
+      18,
+      22,
+    ).setUint32(0, sequenceNumber, Endian.little);
+    copy[22] = 0;
+    copy[23] = 0;
+    copy[24] = 0;
+    copy[25] = 0;
+    final crc = _oggCrc32(copy);
+    ByteData.sublistView(copy, 22, 26).setUint32(0, crc, Endian.little);
+    return copy;
   }
 
   int _oggCrc32(Uint8List data) {
@@ -346,22 +435,37 @@ class AudioMetadataEmbedder {
     var offset = 0;
     final out = BytesBuilder(copy: false);
     var replaced = false;
+    var skippingOldTagsContinuation = false;
+    var nextSequence = 0;
 
     while (offset + 27 <= audioBytes.length) {
       if (String.fromCharCodes(audioBytes.sublist(offset, offset + 4)) !=
           'OggS') {
         return audioBytes;
       }
+      final headerType = audioBytes[offset + 5];
       final segCount = audioBytes[offset + 26];
       final headerEnd = offset + 27 + segCount;
       if (headerEnd > audioBytes.length) return audioBytes;
 
       var bodyLen = 0;
+      var endsPacket = false;
       for (var i = 0; i < segCount; i++) {
-        bodyLen += audioBytes[offset + 27 + i];
+        final seg = audioBytes[offset + 27 + i];
+        bodyLen += seg;
+        if (i == segCount - 1 && seg < 255) endsPacket = true;
       }
       final pageEnd = headerEnd + bodyLen;
       if (pageEnd > audioBytes.length) return audioBytes;
+
+      if (skippingOldTagsContinuation) {
+        if ((headerType & 0x01) != 0) {
+          if (endsPacket) skippingOldTagsContinuation = false;
+          offset = pageEnd;
+          continue;
+        }
+        skippingOldTagsContinuation = false;
+      }
 
       final body = audioBytes.sublist(headerEnd, pageEnd);
       if (!replaced &&
@@ -399,15 +503,22 @@ class AudioMetadataEmbedder {
           payload.add(encoded);
         }
 
-        out.add(
-          _buildOggPage(
-            audioBytes.sublist(offset, offset + 26),
-            payload.toBytes(),
-          ),
+        final serialBytes = audioBytes.sublist(offset + 14, offset + 18);
+        final tagPages = _buildOggPacketPages(
+          serialBytes: serialBytes,
+          startSequence: nextSequence,
+          packet: payload.toBytes(),
         );
+        for (final p in tagPages) {
+          out.add(p);
+        }
+        nextSequence += tagPages.length;
         replaced = true;
+        if (!endsPacket) skippingOldTagsContinuation = true;
       } else {
-        out.add(audioBytes.sublist(offset, pageEnd));
+        final rawPage = audioBytes.sublist(offset, pageEnd);
+        out.add(replaced ? _renumberOggPage(rawPage, nextSequence) : rawPage);
+        nextSequence++;
       }
 
       offset = pageEnd;

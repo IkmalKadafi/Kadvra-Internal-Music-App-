@@ -45,8 +45,13 @@ abstract class AudioEngine {
 /// Android Foreground Service (`mediaPlayback`) handler backed by `just_audio`.
 class KadvraAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
-  KadvraAudioHandler({AudioPlayer? player})
-    : _player = player ?? AudioPlayer() {
+  KadvraAudioHandler({
+    AudioPlayer? player,
+    Future<void> Function()? onSkipToNext,
+    Future<void> Function()? onSkipToPrevious,
+  }) : _player = player ?? AudioPlayer(),
+       _onSkipToNext = onSkipToNext,
+       _onSkipToPrevious = onSkipToPrevious {
     unawaited(_configureSession());
     _player.playbackEventStream.map(_transformEvent).pipe(playbackState);
     _player.currentIndexStream.listen((index) {
@@ -58,6 +63,8 @@ class KadvraAudioHandler extends BaseAudioHandler
   }
 
   final AudioPlayer _player;
+  final Future<void> Function()? _onSkipToNext;
+  final Future<void> Function()? _onSkipToPrevious;
 
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration> get durationStream =>
@@ -82,7 +89,9 @@ class KadvraAudioHandler extends BaseAudioHandler
   }
 
   AudioSource _toAudioSource(AudioQueueEntry entry) {
-    final uri = entry.isLocalFile ? Uri.file(entry.uri) : Uri.parse(entry.uri);
+    final uri = (entry.isLocalFile && !entry.uri.startsWith('content://'))
+        ? Uri.file(entry.uri)
+        : Uri.parse(entry.uri);
     return AudioSource.uri(uri, tag: _toMediaItem(entry.track));
   }
 
@@ -148,10 +157,13 @@ class KadvraAudioHandler extends BaseAudioHandler
   Future<void> seek(Duration position) => _player.seek(position);
 
   @override
-  Future<void> skipToNext() => _player.seekToNext();
+  Future<void> skipToNext() =>
+      _onSkipToNext != null ? _onSkipToNext() : _player.seekToNext();
 
   @override
-  Future<void> skipToPrevious() => _player.seekToPrevious();
+  Future<void> skipToPrevious() => _onSkipToPrevious != null
+      ? _onSkipToPrevious()
+      : _player.seekToPrevious();
 
   @override
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);

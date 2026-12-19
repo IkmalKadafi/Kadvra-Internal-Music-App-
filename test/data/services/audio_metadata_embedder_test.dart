@@ -208,5 +208,94 @@ void main() {
         expect(output.sublist(output.length - 16), List<int>.filled(16, 0xAA));
       },
     );
+
+    test(
+      'splits oversized Ogg OpusTags packet (>65 KB cover art) across continuation pages',
+      () {
+        Uint8List oggPage(int seq, List<int> body) {
+          final hdr = BytesBuilder(copy: false)
+            ..add(utf8.encode('OggS'))
+            ..addByte(0)
+            ..addByte(seq == 0 ? 0x02 : 0x00)
+            ..add(List<int>.filled(8, 0))
+            ..add([1, 2, 3, 4])
+            ..add(
+              (ByteData(
+                4,
+              )..setUint32(0, seq, Endian.little)).buffer.asUint8List(),
+            )
+            ..add([0, 0, 0, 0])
+            ..addByte(1)
+            ..addByte(body.length)
+            ..add(body);
+          return hdr.toBytes();
+        }
+
+        final opusHead = utf8.encode('OpusHead') + List<int>.filled(11, 0);
+        final vendor = utf8.encode('kadvra-test');
+        final opusTagsBody =
+            (BytesBuilder(copy: false)
+                  ..add(utf8.encode('OpusTags'))
+                  ..add(
+                    (ByteData(4)..setUint32(0, vendor.length, Endian.little))
+                        .buffer
+                        .asUint8List(),
+                  )
+                  ..add(vendor)
+                  ..add(List<int>.filled(4, 0)))
+                .toBytes();
+        final audioPage = oggPage(2, List<int>.filled(16, 0xBB));
+        final input =
+            (BytesBuilder(copy: false)
+                  ..add(oggPage(0, opusHead))
+                  ..add(oggPage(1, opusTagsBody))
+                  ..add(audioPage))
+                .toBytes();
+
+        final largeCover = Uint8List.fromList(
+          List<int>.generate(90 * 1024, (i) => i & 0xFF),
+        );
+        final output = embedder.embedMetadata(
+          audioBytes: input,
+          container: 'opus',
+          title: 'Big Art',
+          artist: 'Artist',
+          album: 'Album',
+          coverArtBytes: largeCover,
+          coverArtMime: 'image/jpeg',
+        );
+
+        var off = 0;
+        var pageCount = 0;
+        var continuationSeen = false;
+        final sequences = <int>[];
+        while (off + 27 <= output.length) {
+          expect(String.fromCharCodes(output.sublist(off, off + 4)), 'OggS');
+          final headerType = output[off + 5];
+          if ((headerType & 0x01) != 0) continuationSeen = true;
+          final seq = ByteData.sublistView(
+            output,
+            off + 18,
+            off + 22,
+          ).getUint32(0, Endian.little);
+          sequences.add(seq);
+          final segCount = output[off + 26];
+          var bodyLen = 0;
+          for (var i = 0; i < segCount; i++) {
+            bodyLen += output[off + 27 + i];
+          }
+          off += 27 + segCount + bodyLen;
+          pageCount++;
+        }
+
+        expect(off, output.length);
+        expect(pageCount, greaterThanOrEqualTo(4));
+        expect(continuationSeen, isTrue);
+        for (var i = 0; i < sequences.length; i++) {
+          expect(sequences[i], i);
+        }
+        expect(output.sublist(output.length - 16), List<int>.filled(16, 0xBB));
+      },
+    );
   });
 }

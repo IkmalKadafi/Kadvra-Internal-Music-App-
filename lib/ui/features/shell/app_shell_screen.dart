@@ -21,6 +21,7 @@ class AppShellScreen extends StatefulWidget {
     required this.libraryViewModel,
     required this.importViewModel,
     required this.settingsViewModel,
+    this.onDownloadTrack,
   });
 
   final PlayerViewModel playerViewModel;
@@ -29,6 +30,7 @@ class AppShellScreen extends StatefulWidget {
   final LibraryViewModel libraryViewModel;
   final PlaylistImportViewModel importViewModel;
   final SettingsViewModel settingsViewModel;
+  final Future<String?> Function(Track track)? onDownloadTrack;
 
   @override
   State<AppShellScreen> createState() => _AppShellScreenState();
@@ -67,9 +69,21 @@ class _AppShellScreenState extends State<AppShellScreen> {
             onPlayTrack: _playTrack,
             onEnqueueTrack: widget.playerViewModel.addToQueue,
             onDownloadTrack: (track) async {
-              await widget.playerViewModel.playTrack(track);
-              await widget.playerViewModel.downloadCurrentTrackPermanently();
+              String? saved;
+              if (widget.onDownloadTrack != null) {
+                saved = await widget.onDownloadTrack!(track);
+              }
               await widget.libraryViewModel.refresh();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    saved != null
+                        ? 'Tersimpan di Music/Kadvra'
+                        : 'Gagal mengunduh lagu',
+                  ),
+                ),
+              );
             },
           ),
           LibraryScreen(

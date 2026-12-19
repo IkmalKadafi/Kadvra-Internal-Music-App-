@@ -77,6 +77,7 @@ class _PlaylistImportSheetState extends State<PlaylistImportSheet> {
                     maxLines: 5,
                     minLines: 3,
                     decoration: const InputDecoration(
+                      labelText: 'Daftar lagu atau URL playlist YouTube',
                       hintText:
                           'Yellow - Coldplay\nFix You - Coldplay\natau https://www.youtube.com/playlist?list=...',
                       border: OutlineInputBorder(),
@@ -84,13 +85,21 @@ class _PlaylistImportSheetState extends State<PlaylistImportSheet> {
                   ),
                   const SizedBox(height: 14),
                   if (vm.isImporting && progress != null) ...[
-                    LinearProgressIndicator(value: progress.fraction),
+                    LinearProgressIndicator(
+                      value: progress.fraction,
+                      semanticsLabel: 'Progres impor playlist',
+                      semanticsValue: '${(progress.fraction * 100).round()}%',
+                    ),
                     const SizedBox(height: 6),
-                    Text(
-                      '${progress.completed}/${progress.total} • ${progress.currentItemLabel}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
+                    Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Text(
+                        '${progress.completed}/${progress.total} • ${progress.currentItemLabel}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -101,10 +110,14 @@ class _PlaylistImportSheetState extends State<PlaylistImportSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '${summary.matchedCount} berhasil, ${summary.failedQueries.length} gagal dicocokkan',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                            Semantics(
+                              container: true,
+                              liveRegion: true,
+                              child: Text(
+                                '${summary.matchedCount} berhasil, ${summary.failedQueries.length} gagal dicocokkan',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                             if (summary.failedQueries.isNotEmpty) ...[

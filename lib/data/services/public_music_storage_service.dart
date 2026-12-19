@@ -22,32 +22,44 @@ class AndroidMediaStoreStorageService implements PublicMusicStorageService {
     required String mimeType,
     required Uint8List bytes,
   }) async {
+    File? tempFile;
     try {
+      final tempDir = await getTemporaryDirectory();
+      final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._\- ]'), '_');
+      tempFile = File(p.join(tempDir.path, 'kadvra_stage_$sanitized'));
+      await tempFile.writeAsBytes(bytes, flush: true);
+
       final result = await _channel.invokeMethod<String>(
         'saveToPublicMusic',
         <String, Object>{
           'fileName': fileName,
           'mimeType': mimeType,
-          'bytes': bytes,
+          'filePath': tempFile.path,
         },
       );
       if (result != null && result.isNotEmpty) {
         return result;
       }
+      throw PlatformException(
+        code: 'EMPTY_RESULT',
+        message: 'MediaStore did not return a saved file location',
+      );
     } on MissingPluginException {
+      if (Platform.isAndroid) rethrow;
       // Fallback for non-Android hosts (tests/desktop).
-    } on PlatformException {
-      // Fallback to app external/documents Music/Kadvra directory.
+      final baseDir = await getApplicationDocumentsDirectory();
+      final targetDir = Directory(p.join(baseDir.path, 'Music', 'Kadvra'));
+      if (!targetDir.existsSync()) {
+        await targetDir.create(recursive: true);
+      }
+      final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._\- ]'), '_');
+      final file = File(p.join(targetDir.path, sanitized));
+      await file.writeAsBytes(bytes, flush: true);
+      return file.path;
+    } finally {
+      if (tempFile != null && tempFile.existsSync()) {
+        await tempFile.delete();
+      }
     }
-
-    final baseDir = await getApplicationDocumentsDirectory();
-    final targetDir = Directory(p.join(baseDir.path, 'Music', 'Kadvra'));
-    if (!targetDir.existsSync()) {
-      await targetDir.create(recursive: true);
-    }
-    final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._\- ]'), '_');
-    final file = File(p.join(targetDir.path, sanitized));
-    await file.writeAsBytes(bytes, flush: true);
-    return file.path;
   }
 }

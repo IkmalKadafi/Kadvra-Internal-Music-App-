@@ -1,20 +1,29 @@
 package com.kadvra.kadvra
 
+import android.Manifest
 import android.content.ContentValues
+import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.concurrent.Executors
 
 class MainActivity : AudioServiceActivity() {
     companion object {
         private const val MEDIA_STORE_CHANNEL = "com.kadvra.kadvra/media_store"
+        private const val PERMISSION_REQUEST_CODE = 4401
     }
+
+    private val ioExecutor = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -27,27 +36,81 @@ class MainActivity : AudioServiceActivity() {
                 "saveToPublicMusic" -> {
                     val fileName = call.argument<String>("fileName")
                     val mimeType = call.argument<String>("mimeType") ?: "audio/mp4"
+                    val filePath = call.argument<String>("filePath")
                     val bytes = call.argument<ByteArray>("bytes")
-                    if (fileName.isNullOrBlank() || bytes == null) {
-                        result.error("INVALID_ARGS", "fileName and bytes are required", null)
+                    if (fileName.isNullOrBlank() || (filePath.isNullOrBlank() && bytes == null)) {
+                        result.error("INVALID_ARGS", "fileName and filePath/bytes are required", null)
                         return@setMethodCallHandler
                     }
-                    try {
-                        val savedLocation = saveAudioToMusicKadvra(fileName, mimeType, bytes)
-                        result.success(savedLocation)
-                    } catch (e: Exception) {
-                        result.error("SAVE_FAILED", e.message, null)
+                    ioExecutor.execute {
+                        try {
+                            val savedLocation = saveAudioToMusicKadvra(
+                                fileName = fileName,
+                                mimeType = mimeType,
+                                filePath = filePath,
+                                bytes = bytes,
+                            )
+                            runOnUiThread { result.success(savedLocation) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("SAVE_FAILED", e.message, null) }
+                        }
                     }
+                }
+                "requestAppPermissions" -> {
+                    requestRuntimePermissions()
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }
         }
     }
 
+    override fun onDestroy() {
+        ioExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    private fun requestRuntimePermissions() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), PERMISSION_REQUEST_CODE)
+        }
+    }
+
+    private fun copyPayloadToStream(
+        output: java.io.OutputStream,
+        filePath: String?,
+        bytes: ByteArray?,
+    ) {
+        if (!filePath.isNullOrBlank()) {
+            FileInputStream(File(filePath)).use { input ->
+                input.copyTo(output, bufferSize = 64 * 1024)
+            }
+        } else if (bytes != null) {
+            output.write(bytes)
+        }
+        output.flush()
+    }
+
     private fun saveAudioToMusicKadvra(
         fileName: String,
         mimeType: String,
-        bytes: ByteArray,
+        filePath: String?,
+        bytes: ByteArray?,
     ): String {
         val safeName = fileName.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")
 
@@ -66,8 +129,7 @@ class MainActivity : AudioServiceActivity() {
 
             try {
                 resolver.openOutputStream(uri)?.use { stream ->
-                    stream.write(bytes)
-                    stream.flush()
+                    copyPayloadToStream(stream, filePath, bytes)
                 } ?: throw IllegalStateException("Failed to open output stream for $uri")
 
                 val doneValues = ContentValues().apply {
@@ -89,8 +151,7 @@ class MainActivity : AudioServiceActivity() {
         }
         val targetFile = File(kadvraDir, safeName)
         FileOutputStream(targetFile).use { fos ->
-            fos.write(bytes)
-            fos.flush()
+            copyPayloadToStream(fos, filePath, bytes)
         }
         MediaScannerConnection.scanFile(
             applicationContext,

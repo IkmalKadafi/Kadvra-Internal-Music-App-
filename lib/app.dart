@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:kadvra/domain/models/track.dart';
 import 'package:kadvra/ui/core/kadvra_theme.dart';
 import 'package:kadvra/ui/features/home/view_models/home_view_model.dart';
 import 'package:kadvra/ui/features/library/view_models/library_view_model.dart';
@@ -17,6 +18,7 @@ class KadvraApp extends StatelessWidget {
     required this.libraryViewModel,
     required this.importViewModel,
     required this.settingsViewModel,
+    this.onDownloadTrack,
   });
 
   final PlayerViewModel playerViewModel;
@@ -25,6 +27,7 @@ class KadvraApp extends StatelessWidget {
   final LibraryViewModel libraryViewModel;
   final PlaylistImportViewModel importViewModel;
   final SettingsViewModel settingsViewModel;
+  final Future<String?> Function(Track track)? onDownloadTrack;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +42,7 @@ class KadvraApp extends StatelessWidget {
         libraryViewModel: libraryViewModel,
         importViewModel: importViewModel,
         settingsViewModel: settingsViewModel,
+        onDownloadTrack: onDownloadTrack,
       ),
     );
   }

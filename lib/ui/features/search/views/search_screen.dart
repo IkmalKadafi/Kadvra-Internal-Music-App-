@@ -54,6 +54,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   textInputAction: TextInputAction.search,
                   onSubmitted: widget.viewModel.search,
                   decoration: InputDecoration(
+                    labelText: 'Cari lagu',
                     hintText: 'Cari judul, artis, atau album...',
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: IconButton(
@@ -83,10 +84,14 @@ class _SearchScreenState extends State<SearchScreen> {
                       return Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text(
-                            'Gagal mencari lagu: ${vm.errorMessage}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: scheme.error),
+                          child: Semantics(
+                            container: true,
+                            liveRegion: true,
+                            child: Text(
+                              'Gagal mencari lagu: ${vm.errorMessage}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: scheme.error),
+                            ),
                           ),
                         ),
                       );
@@ -125,7 +130,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                           onTap: () => widget.onPlayTrack(track, vm.results),
                           trailing: PopupMenuButton<String>(
-                            tooltip: 'Opsi lagu',
+                            tooltip: 'Opsi lagu ${track.title}',
                             onSelected: (value) {
                               if (value == 'queue') {
                                 widget.onEnqueueTrack(track);

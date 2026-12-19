@@ -61,10 +61,11 @@ class YoutubeExplodeStreamSource implements YoutubeStreamSource {
     }
 
     audioStreams.sort((a, b) {
-      // Prefer mp4/m4a or webm/opus with highest bitrate.
-      final bScore = b.bitrate.bitsPerSecond;
-      final aScore = a.bitrate.bitsPerSecond;
-      return bScore.compareTo(aScore);
+      // Prefer genuine MP4/M4A containers so offline ISO-BMFF tagging works reliably.
+      final aMp4 = a.container.name.toLowerCase().contains('mp4');
+      final bMp4 = b.container.name.toLowerCase().contains('mp4');
+      if (aMp4 != bMp4) return aMp4 ? -1 : 1;
+      return b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond);
     });
 
     final best = audioStreams.first;

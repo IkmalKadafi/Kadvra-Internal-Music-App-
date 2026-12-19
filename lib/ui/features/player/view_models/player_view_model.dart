@@ -50,9 +50,21 @@ class PlayerViewModel extends ChangeNotifier {
       }),
     );
     _subs.add(
-      _audioEngine.currentIndexStream.listen((idx) {
-        if (idx != null && idx >= 0 && idx < _queue.length) {
-          _currentIndex = idx;
+      _audioEngine.currentIndexStream.listen((engineIdx) {
+        if (engineIdx == null ||
+            engineIdx < 0 ||
+            engineIdx >= _loadedQueueIndices.length) {
+          return;
+        }
+        final mappedIdx = _loadedQueueIndices[engineIdx];
+        if (mappedIdx >= 0 &&
+            mappedIdx < _queue.length &&
+            mappedIdx != _currentIndex) {
+          _currentIndex = mappedIdx;
+          abLoop.clearLoop();
+          _versions = const [];
+          _activeVersion = null;
+          _lyrics = null;
           notifyListeners();
         }
       }),
@@ -68,6 +80,9 @@ class PlayerViewModel extends ChangeNotifier {
   final List<StreamSubscription<Object?>> _subs = [];
 
   late final AbLoopController abLoop;
+
+  int _playRequestId = 0;
+  List<int> _loadedQueueIndices = const [];
 
   List<Track> _queue = const [];
   List<Track> get queue => List.unmodifiable(_queue);
@@ -122,12 +137,16 @@ class PlayerViewModel extends ChangeNotifier {
   bool _isLoadingLyrics = false;
   bool get isLoadingLyrics => _isLoadingLyrics;
 
+  static bool _isLocalPlayable(String? path) {
+    if (path == null || path.isEmpty) return false;
+    if (path.startsWith('content://')) return true;
+    return File(path).existsSync();
+  }
+
   Future<AudioQueueEntry> _resolveEntry(Track track) async {
     final localPath = track.localFilePath;
-    if (localPath != null &&
-        localPath.isNotEmpty &&
-        File(localPath).existsSync()) {
-      return AudioQueueEntry(track: track, uri: localPath, isLocalFile: true);
+    if (_isLocalPlayable(localPath)) {
+      return AudioQueueEntry(track: track, uri: localPath!, isLocalFile: true);
     }
 
     final resolved = track.resolvedSourceId != null
@@ -137,6 +156,7 @@ class PlayerViewModel extends ChangeNotifier {
   }
 
   Future<void> playTrack(Track track, {List<Track>? queue}) async {
+    final reqId = ++_playRequestId;
     _isLoading = true;
     _errorMessage = null;
     abLoop.clearLoop();
@@ -148,9 +168,15 @@ class PlayerViewModel extends ChangeNotifier {
     try {
       await _trackRepository.upsertTrack(track);
       final persisted = await _trackRepository.getTrackById(track.id) ?? track;
+      if (reqId != _playRequestId) return;
+
       final activeTrack = persisted.hasLocalFile
           ? persisted
-          : track.copyWith(playCount: persisted.playCount);
+          : track.copyWith(
+              playCount: persisted.playCount,
+              resolvedSourceId:
+                  persisted.resolvedSourceId ?? track.resolvedSourceId,
+            );
 
       final nextQueue = queue != null && queue.isNotEmpty
           ? List<Track>.of(queue)
@@ -164,18 +190,24 @@ class PlayerViewModel extends ChangeNotifier {
         nextQueue[idx] = activeTrack;
       }
 
+      final activeEntry = await _resolveEntry(activeTrack);
+      if (reqId != _playRequestId) return;
+
       _queue = nextQueue;
       _currentIndex = idx;
       _duration = activeTrack.duration;
 
-      final entry = await _resolveEntry(activeTrack);
+      // Load only genuinely local/resolved tracks into the audio engine so
+      // un-cached siblings never inherit the active track's URI.
       final entries = <AudioQueueEntry>[];
+      final indexMap = <int>[];
       for (var i = 0; i < _queue.length; i++) {
         if (i == idx) {
-          entries.add(entry);
+          entries.add(activeEntry);
+          indexMap.add(i);
         } else {
           final other = _queue[i];
-          if (other.hasLocalFile && File(other.localFilePath!).existsSync()) {
+          if (_isLocalPlayable(other.localFilePath)) {
             entries.add(
               AudioQueueEntry(
                 track: other,
@@ -183,26 +215,30 @@ class PlayerViewModel extends ChangeNotifier {
                 isLocalFile: true,
               ),
             );
-          } else {
-            entries.add(
-              AudioQueueEntry(
-                track: other,
-                uri: entry.uri,
-                isLocalFile: entry.isLocalFile,
-              ),
-            );
+            indexMap.add(i);
           }
         }
       }
 
-      await _audioEngine.loadQueue(entries, initialIndex: idx);
+      _loadedQueueIndices = indexMap;
+      final engineInitialIdx = indexMap.indexOf(idx);
+
+      await _audioEngine.loadQueue(
+        entries,
+        initialIndex: engineInitialIdx >= 0 ? engineInitialIdx : 0,
+      );
+      if (reqId != _playRequestId) return;
       await _trackRepository.recordPlay(activeTrack.id);
       unawaited(_offlineHook.checkAndAutoCache(activeTrack.id));
     } catch (e) {
-      _errorMessage = e.toString();
+      if (reqId == _playRequestId) {
+        _errorMessage = e.toString();
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (reqId == _playRequestId) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -247,10 +283,16 @@ class PlayerViewModel extends ChangeNotifier {
 
   void removeFromQueue(int index) {
     if (index < 0 || index >= _queue.length) return;
+    final activeId = currentTrack?.id;
     final mutable = List<Track>.of(_queue)..removeAt(index);
     _queue = mutable;
-    if (_currentIndex >= _queue.length && _queue.isNotEmpty) {
-      _currentIndex = _queue.length - 1;
+    if (activeId != null) {
+      final found = _queue.indexWhere((t) => t.id == activeId);
+      if (found != -1) {
+        _currentIndex = found;
+      } else if (_queue.isNotEmpty) {
+        _currentIndex = _currentIndex.clamp(0, _queue.length - 1);
+      }
     }
     notifyListeners();
   }
@@ -271,7 +313,11 @@ class PlayerViewModel extends ChangeNotifier {
       final found = _queue.indexWhere((t) => t.id == activeId);
       if (found != -1) _currentIndex = found;
     }
-    unawaited(_audioEngine.moveQueueItem(oldIndex, newIndex));
+    final oldEngineIdx = _loadedQueueIndices.indexOf(oldIndex);
+    final newEngineIdx = _loadedQueueIndices.indexOf(newIndex);
+    if (oldEngineIdx != -1 && newEngineIdx != -1) {
+      unawaited(_audioEngine.moveQueueItem(oldEngineIdx, newEngineIdx));
+    }
     notifyListeners();
   }
 
@@ -329,10 +375,14 @@ class PlayerViewModel extends ChangeNotifier {
   Future<void> loadVersionsForCurrentTrack() async {
     final track = currentTrack;
     if (track == null) return;
+    final targetId = track.id;
     _isLoadingVersions = true;
     notifyListeners();
     try {
-      _versions = await _versionLookup.findVersions(track);
+      final fetched = await _versionLookup.findVersions(track);
+      if (currentTrack?.id == targetId) {
+        _versions = fetched;
+      }
     } finally {
       _isLoadingVersions = false;
       notifyListeners();
@@ -342,17 +392,26 @@ class PlayerViewModel extends ChangeNotifier {
   Future<void> switchToVersion(AudioVersionCandidate candidate) async {
     final track = currentTrack;
     if (track == null) return;
+    final reqId = ++_playRequestId;
+    final targetIdx = _currentIndex;
+
     _isLoading = true;
     _errorMessage = null;
+    abLoop.clearLoop();
+    _lyrics = null;
     notifyListeners();
+
     try {
       final stream = await _streamResolver.resolveBySourceId(
         candidate.sourceId,
       );
+      if (reqId != _playRequestId) return;
+
       final updatedTrack = track.copyWith(
         resolvedSourceId: candidate.sourceId,
         durationMs: candidate.durationMs,
       );
+      _loadedQueueIndices = [targetIdx];
       await _audioEngine.loadQueue([
         AudioQueueEntry(
           track: updatedTrack,
@@ -360,13 +419,18 @@ class PlayerViewModel extends ChangeNotifier {
           isLocalFile: false,
         ),
       ], initialIndex: 0);
+      if (reqId != _playRequestId) return;
       _activeVersion = candidate;
       _duration = candidate.duration;
     } catch (e) {
-      _errorMessage = e.toString();
+      if (reqId == _playRequestId) {
+        _errorMessage = e.toString();
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (reqId == _playRequestId) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -378,13 +442,16 @@ class PlayerViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       final saved = await _offlineHook.downloadPermanently(track);
-      final updated = track.copyWith(
-        localFilePath: saved,
-        isPermanentDownload: true,
-      );
-      final mutable = List<Track>.of(_queue);
-      mutable[_currentIndex] = updated;
-      _queue = mutable;
+      final idx = _queue.indexWhere((t) => t.id == track.id);
+      if (idx != -1) {
+        final updated = _queue[idx].copyWith(
+          localFilePath: saved,
+          isPermanentDownload: true,
+        );
+        final mutable = List<Track>.of(_queue);
+        mutable[idx] = updated;
+        _queue = mutable;
+      }
       return saved;
     } catch (e) {
       _errorMessage = e.toString();
@@ -400,15 +467,21 @@ class PlayerViewModel extends ChangeNotifier {
   }) async {
     final track = currentTrack;
     if (track == null) return;
+    final targetId = track.id;
     _isLoadingLyrics = true;
     notifyListeners();
     try {
-      _lyrics = await _lyricsLoader.loadLyrics(
+      final loaded = await _lyricsLoader.loadLyrics(
         track,
         confirmModelDownload: confirmModelDownload,
       );
+      if (currentTrack?.id == targetId) {
+        _lyrics = loaded;
+      }
     } catch (e) {
-      _errorMessage = e.toString();
+      if (currentTrack?.id == targetId) {
+        _errorMessage = e.toString();
+      }
     } finally {
       _isLoadingLyrics = false;
       notifyListeners();

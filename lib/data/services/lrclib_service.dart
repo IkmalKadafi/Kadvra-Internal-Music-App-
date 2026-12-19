@@ -22,7 +22,9 @@ class LrclibService {
       'duration': durationSec.toString(),
     });
 
-    final getRes = await _client.get(getUri, headers: _headers);
+    final getRes = await _client
+        .get(getUri, headers: _headers)
+        .timeout(const Duration(seconds: 10));
     if (getRes.statusCode == 200) {
       final decoded = jsonDecode(getRes.body);
       if (decoded is Map<String, dynamic>) {
@@ -38,7 +40,9 @@ class LrclibService {
       'track_name': track.title,
       'artist_name': track.artist,
     });
-    final searchRes = await _client.get(searchUri, headers: _headers);
+    final searchRes = await _client
+        .get(searchUri, headers: _headers)
+        .timeout(const Duration(seconds: 10));
     if (searchRes.statusCode != 200) return null;
 
     final list = jsonDecode(searchRes.body);
@@ -56,6 +60,12 @@ class LrclibService {
       final dB = ((b['duration'] as num?)?.toDouble() ?? 0) - durationSec;
       return dA.abs().compareTo(dB.abs());
     });
+
+    final bestDelta =
+        (((candidates.first['duration'] as num?)?.toDouble() ?? 0) -
+                durationSec)
+            .abs();
+    if (bestDelta > 15) return null;
 
     return candidates.first['syncedLyrics'] as String;
   }

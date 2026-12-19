@@ -21,10 +21,12 @@ class PipedApiService {
       '$base/search',
     ).replace(queryParameters: {'q': query, 'filter': 'music_songs'});
 
-    final response = await _client.get(
-      uri,
-      headers: {'User-Agent': userAgent, 'Accept': 'application/json'},
-    );
+    final response = await _client
+        .get(
+          uri,
+          headers: {'User-Agent': userAgent, 'Accept': 'application/json'},
+        )
+        .timeout(const Duration(seconds: 6));
 
     if (response.statusCode != 200) {
       throw Exception('Piped search failed (${response.statusCode}) on $base');
@@ -65,10 +67,12 @@ class PipedApiService {
         : instanceUrl;
     final uri = Uri.parse('$base/streams/$videoId');
 
-    final response = await _client.get(
-      uri,
-      headers: {'User-Agent': userAgent, 'Accept': 'application/json'},
-    );
+    final response = await _client
+        .get(
+          uri,
+          headers: {'User-Agent': userAgent, 'Accept': 'application/json'},
+        )
+        .timeout(const Duration(seconds: 6));
 
     if (response.statusCode != 200) {
       throw Exception('Piped streams failed (${response.statusCode}) on $base');
@@ -90,7 +94,12 @@ class PipedApiService {
             .map(PipedAudioStreamDto.fromJson)
             .where((s) => s.url.isNotEmpty)
             .toList()
-          ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
+          ..sort((a, b) {
+            final aM4a = a.container == 'm4a';
+            final bM4a = b.container == 'm4a';
+            if (aM4a != bM4a) return aM4a ? -1 : 1;
+            return b.bitrate.compareTo(a.bitrate);
+          });
 
     if (streams.isEmpty) {
       throw Exception('No playable audio stream URL from Piped $base');

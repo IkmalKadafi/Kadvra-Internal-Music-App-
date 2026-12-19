@@ -49,15 +49,24 @@ class MlKitLanguageTranslationGateway implements LanguageTranslationGateway {
       throw UnsupportedError('Unsupported ML Kit source language: $sourceLang');
     }
     if (!await _modelManager.isModelDownloaded(source.bcpCode)) {
-      await _modelManager.downloadModel(source.bcpCode, isWifiRequired: false);
+      final ok = await _modelManager.downloadModel(
+        source.bcpCode,
+        isWifiRequired: false,
+      );
+      if (!ok) {
+        throw StateError('Failed to download ML Kit model for $sourceLang');
+      }
     }
     if (!await _modelManager.isModelDownloaded(
       TranslateLanguage.indonesian.bcpCode,
     )) {
-      await _modelManager.downloadModel(
+      final ok = await _modelManager.downloadModel(
         TranslateLanguage.indonesian.bcpCode,
         isWifiRequired: false,
       );
+      if (!ok) {
+        throw StateError('Failed to download ML Kit Indonesian model');
+      }
     }
   }
 

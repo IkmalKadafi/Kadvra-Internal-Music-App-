@@ -25,7 +25,26 @@ class TrackRepository {
     );
   }
 
+  String _validateResolvedSourceId(String sourceId) {
+    final normalized = sourceId.trim();
+    if (normalized.isEmpty) {
+      throw ArgumentError.value(sourceId, 'sourceId', 'Cannot be empty');
+    }
+    final lower = normalized.toLowerCase();
+    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+      throw ArgumentError.value(
+        sourceId,
+        'sourceId',
+        'Raw expiring stream URLs must never be persisted to SQLite',
+      );
+    }
+    return normalized;
+  }
+
   Future<void> upsertTrack(Track track) async {
+    final validatedSourceId = track.resolvedSourceId != null
+        ? _validateResolvedSourceId(track.resolvedSourceId!)
+        : null;
     final existing = await getTrackById(track.id);
     await _db
         .into(_db.tracks)
@@ -39,7 +58,7 @@ class TrackRepository {
             durationMs: Value(track.durationMs),
             artworkUrl: Value(track.artworkUrl ?? existing?.artworkUrl),
             resolvedSourceId: Value(
-              track.resolvedSourceId ?? existing?.resolvedSourceId,
+              validatedSourceId ?? existing?.resolvedSourceId,
             ),
             playCount: Value(existing?.playCount ?? track.playCount),
             lastPlayedAt: Value(existing?.lastPlayedAt ?? track.lastPlayedAt),
@@ -64,18 +83,7 @@ class TrackRepository {
   }
 
   Future<void> updateResolvedSourceId(String trackId, String sourceId) async {
-    final normalized = sourceId.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError.value(sourceId, 'sourceId', 'Cannot be empty');
-    }
-    final lower = normalized.toLowerCase();
-    if (lower.startsWith('http://') || lower.startsWith('https://')) {
-      throw ArgumentError.value(
-        sourceId,
-        'sourceId',
-        'Raw expiring stream URLs must never be persisted to SQLite',
-      );
-    }
+    final normalized = _validateResolvedSourceId(sourceId);
 
     await (_db.update(_db.tracks)..where((t) => t.id.equals(trackId))).write(
       TracksCompanion(resolvedSourceId: Value(normalized)),

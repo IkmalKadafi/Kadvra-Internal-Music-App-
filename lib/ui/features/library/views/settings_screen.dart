@@ -102,6 +102,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     controller: _pipedController,
                     maxLines: 4,
                     decoration: const InputDecoration(
+                      labelText: 'URL instance Piped API',
                       border: OutlineInputBorder(),
                       hintText: 'https://pipedapi.kavin.rocks',
                     ),
@@ -117,6 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   TextField(
                     controller: _uaController,
                     decoration: const InputDecoration(
+                      labelText: 'User-Agent',
                       border: OutlineInputBorder(),
                     ),
                   ),

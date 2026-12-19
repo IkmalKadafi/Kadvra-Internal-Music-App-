@@ -286,4 +286,56 @@ void main() {
       expect(vm.activeVersion?.versionType, VersionType.live);
     },
   );
+
+  test('does not copy current track URI onto un-cached queue tracks', () async {
+    final tmp = await File(
+      '${Directory.systemTemp.path}/kadvra_q_reg.m4a',
+    ).create();
+    addTearDown(() async {
+      if (tmp.existsSync()) await tmp.delete();
+    });
+    final offlineTrack = t1.copyWith(
+      localFilePath: tmp.path,
+      isPermanentDownload: true,
+    );
+
+    await vm.playTrack(offlineTrack, queue: [offlineTrack, t2]);
+
+    expect(engine.loadedEntries, hasLength(1));
+    expect(engine.loadedEntries.single.track.id, 't1');
+    expect(vm.queue.map((t) => t.id).toList(), ['t1', 't2']);
+  });
+
+  test('recognizes Android content:// URI as offline local playback', () async {
+    final contentTrack = t1.copyWith(
+      localFilePath: 'content://media/external/audio/media/42',
+      isPermanentDownload: true,
+    );
+
+    await vm.playTrack(contentTrack, queue: [contentTrack]);
+
+    expect(resolver.resolveTrackCalls, 0);
+    expect(engine.loadedEntries.single.isLocalFile, isTrue);
+    expect(
+      engine.loadedEntries.single.uri,
+      'content://media/external/audio/media/42',
+    );
+  });
+
+  test(
+    'switchToVersion on queue index > 0 preserves currentIndex and clears loop',
+    () async {
+      await vm.playTrack(t2, queue: [t1, t2]);
+      expect(vm.currentIndex, 1);
+
+      vm.setLoopA();
+      await vm.loadVersionsForCurrentTrack();
+      await vm.switchToVersion(vm.versions.single);
+
+      expect(vm.currentIndex, 1);
+      expect(vm.currentTrack?.id, 't2');
+      expect(vm.queue.map((t) => t.id).toList(), ['t1', 't2']);
+      expect(vm.abLoop.pointA, isNull);
+    },
+  );
 }

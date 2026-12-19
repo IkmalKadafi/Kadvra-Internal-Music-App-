@@ -2,10 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:kadvra/data/repositories/settings_repository.dart';
 
 class SettingsViewModel extends ChangeNotifier {
-  SettingsViewModel({required SettingsRepository settingsRepository})
-    : _settingsRepository = settingsRepository;
+  SettingsViewModel({
+    required SettingsRepository settingsRepository,
+    Future<void> Function()? onQuotaChanged,
+  }) : _settingsRepository = settingsRepository,
+       _onQuotaChanged = onQuotaChanged;
 
   final SettingsRepository _settingsRepository;
+  final Future<void> Function()? _onQuotaChanged;
 
   List<String> _pipedInstances = List<String>.of(
     SettingsRepository.defaultPipedInstances,
@@ -37,6 +41,9 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> updateCacheQuota(int bytes) async {
     await _settingsRepository.setCacheQuotaBytes(bytes);
     _cacheQuotaBytes = bytes;
+    if (_onQuotaChanged != null) {
+      await _onQuotaChanged();
+    }
     notifyListeners();
   }
 

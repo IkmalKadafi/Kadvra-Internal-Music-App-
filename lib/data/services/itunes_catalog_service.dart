@@ -34,10 +34,9 @@ class ItunesCatalogService implements ItunesCatalog {
       'limit': limit.toString(),
     });
 
-    final response = await _client.get(
-      uri,
-      headers: const {'Accept': 'application/json'},
-    );
+    final response = await _client
+        .get(uri, headers: const {'Accept': 'application/json'})
+        .timeout(const Duration(seconds: 10));
 
     if (response.statusCode != 200) {
       throw ItunesApiException(
