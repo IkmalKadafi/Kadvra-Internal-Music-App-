@@ -1,10 +1,7 @@
 import 'dart:math' as math;
 
 class DspSettings {
-  const DspSettings({
-    this.tempo = 1.0,
-    this.pitchSemitones = 0,
-  });
+  const DspSettings({this.tempo = 1.0, this.pitchSemitones = 0});
 
   static const double minTempo = 0.75;
   static const double maxTempo = 1.50;
@@ -31,10 +28,7 @@ class DspSettings {
   static int normalizePitch(int raw) =>
       raw.clamp(minPitchSemitones, maxPitchSemitones);
 
-  DspSettings copyWith({
-    double? tempo,
-    int? pitchSemitones,
-  }) {
+  DspSettings copyWith({double? tempo, int? pitchSemitones}) {
     return DspSettings(
       tempo: tempo != null ? normalizeTempo(tempo) : this.tempo,
       pitchSemitones: pitchSemitones != null

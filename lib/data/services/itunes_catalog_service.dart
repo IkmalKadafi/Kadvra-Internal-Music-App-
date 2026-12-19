@@ -18,7 +18,7 @@ abstract class ItunesCatalog {
 
 class ItunesCatalogService implements ItunesCatalog {
   ItunesCatalogService({http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   final http.Client _client;
 
@@ -58,7 +58,9 @@ class ItunesCatalogService implements ItunesCatalog {
     for (final item in rawResults) {
       if (item is! Map<String, dynamic>) continue;
       final dto = ItunesTrackDto.fromJson(item);
-      if (dto.trackId <= 0 || dto.trackName.isEmpty || dto.trackTimeMillis <= 0) {
+      if (dto.trackId <= 0 ||
+          dto.trackName.isEmpty ||
+          dto.trackTimeMillis <= 0) {
         continue;
       }
       tracks.add(dto.toDomain());

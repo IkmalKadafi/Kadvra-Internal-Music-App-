@@ -5,20 +5,14 @@ import 'package:kadvra/domain/models/import_progress.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 class YoutubePlaylistItem {
-  const YoutubePlaylistItem({
-    required this.title,
-    required this.author,
-  });
+  const YoutubePlaylistItem({required this.title, required this.author});
 
   final String title;
   final String author;
 }
 
 class YoutubePlaylistPayload {
-  const YoutubePlaylistPayload({
-    required this.title,
-    required this.items,
-  });
+  const YoutubePlaylistPayload({required this.title, required this.items});
 
   final String title;
   final List<YoutubePlaylistItem> items;
@@ -29,7 +23,8 @@ abstract class YoutubePlaylistSource {
 }
 
 class YoutubeExplodePlaylistSource implements YoutubePlaylistSource {
-  YoutubeExplodePlaylistSource({YoutubeExplode? yt}) : _yt = yt ?? YoutubeExplode();
+  YoutubeExplodePlaylistSource({YoutubeExplode? yt})
+    : _yt = yt ?? YoutubeExplode();
 
   final YoutubeExplode _yt;
 
@@ -68,12 +63,12 @@ class PlaylistImporterService implements PlaylistImporter {
     required PlaylistRepository playlistRepository,
     Future<void> Function(Duration delay)? delayFn,
     Duration rateLimitDelay = const Duration(milliseconds: 400),
-  })  : _itunesCatalog = itunesCatalog,
-        _playlistSource = playlistSource,
-        _trackRepository = trackRepository,
-        _playlistRepository = playlistRepository,
-        _delayFn = delayFn ?? Future<void>.delayed,
-        _rateLimitDelay = rateLimitDelay;
+  }) : _itunesCatalog = itunesCatalog,
+       _playlistSource = playlistSource,
+       _trackRepository = trackRepository,
+       _playlistRepository = playlistRepository,
+       _delayFn = delayFn ?? Future<void>.delayed,
+       _rateLimitDelay = rateLimitDelay;
 
   final ItunesCatalog _itunesCatalog;
   final YoutubePlaylistSource _playlistSource;
@@ -90,7 +85,10 @@ class PlaylistImporterService implements PlaylistImporter {
   );
 
   String _cleanTitle(String raw) {
-    return raw.replaceAll(_videoNoisePattern, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return raw
+        .replaceAll(_videoNoisePattern, ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   (String, String)? _parseTitleArtistLine(String rawLine) {
@@ -215,8 +213,9 @@ class PlaylistImporterService implements PlaylistImporter {
     final payload = await _playlistSource.fetchPlaylist(playlistUrl.trim());
     final entries = payload.items.map((item) {
       final cleanedTitle = _cleanTitle(item.title);
-      final cleanedAuthor =
-          item.author.replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '').trim();
+      final cleanedAuthor = item.author
+          .replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '')
+          .trim();
       final query = cleanedTitle.contains(' - ')
           ? cleanedTitle
           : '$cleanedTitle $cleanedAuthor'.trim();

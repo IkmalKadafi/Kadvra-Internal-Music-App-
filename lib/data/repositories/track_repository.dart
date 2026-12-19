@@ -27,7 +27,9 @@ class TrackRepository {
 
   Future<void> upsertTrack(Track track) async {
     final existing = await getTrackById(track.id);
-    await _db.into(_db.tracks).insertOnConflictUpdate(
+    await _db
+        .into(_db.tracks)
+        .insertOnConflictUpdate(
           TracksCompanion(
             id: Value(track.id),
             itunesId: Value(track.itunesId ?? existing?.itunesId),
@@ -36,24 +38,28 @@ class TrackRepository {
             album: Value(track.album),
             durationMs: Value(track.durationMs),
             artworkUrl: Value(track.artworkUrl ?? existing?.artworkUrl),
-            resolvedSourceId:
-                Value(track.resolvedSourceId ?? existing?.resolvedSourceId),
+            resolvedSourceId: Value(
+              track.resolvedSourceId ?? existing?.resolvedSourceId,
+            ),
             playCount: Value(existing?.playCount ?? track.playCount),
             lastPlayedAt: Value(existing?.lastPlayedAt ?? track.lastPlayedAt),
-            localFilePath:
-                Value(existing?.localFilePath ?? track.localFilePath),
+            localFilePath: Value(
+              existing?.localFilePath ?? track.localFilePath,
+            ),
             isPermanentDownload: Value(
               existing?.isPermanentDownload ?? track.isPermanentDownload,
             ),
-            cacheSizeBytes:
-                Value(existing?.cacheSizeBytes ?? track.cacheSizeBytes),
+            cacheSizeBytes: Value(
+              existing?.cacheSizeBytes ?? track.cacheSizeBytes,
+            ),
           ),
         );
   }
 
   Future<Track?> getTrackById(String id) async {
-    final row = await (_db.select(_db.tracks)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.tracks,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     return row == null ? null : _mapRow(row);
   }
 
@@ -79,9 +85,9 @@ class TrackRepository {
   Future<int> recordPlay(String trackId, {DateTime? playedAt}) async {
     final timestamp = (playedAt ?? DateTime.now()).toUtc();
     return _db.transaction(() async {
-      final row = await (_db.select(_db.tracks)
-            ..where((t) => t.id.equals(trackId)))
-          .getSingleOrNull();
+      final row = await (_db.select(
+        _db.tracks,
+      )..where((t) => t.id.equals(trackId))).getSingleOrNull();
       if (row == null) {
         return 0;
       }
@@ -112,42 +118,41 @@ class TrackRepository {
   }
 
   Future<void> clearCachedFile(String trackId) async {
-    await (_db.update(_db.tracks)
-          ..where(
-            (t) =>
-                t.id.equals(trackId) & t.isPermanentDownload.equals(false),
-          ))
+    await (_db.update(_db.tracks)..where(
+          (t) => t.id.equals(trackId) & t.isPermanentDownload.equals(false),
+        ))
         .write(
-      const TracksCompanion(
-        localFilePath: Value(null),
-        cacheSizeBytes: Value(0),
-      ),
-    );
+          const TracksCompanion(
+            localFilePath: Value(null),
+            cacheSizeBytes: Value(0),
+          ),
+        );
   }
 
   Future<List<Track>> getEvictableCachedTracksLru() async {
-    final rows = await (_db.select(_db.tracks)
-          ..where(
-            (t) =>
-                t.isPermanentDownload.equals(false) &
-                t.localFilePath.isNotNull(),
-          )
-          ..orderBy([
-            (t) => OrderingTerm.asc(t.lastPlayedAt),
-            (t) => OrderingTerm.asc(t.id),
-          ]))
-        .get();
+    final rows =
+        await (_db.select(_db.tracks)
+              ..where(
+                (t) =>
+                    t.isPermanentDownload.equals(false) &
+                    t.localFilePath.isNotNull(),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.lastPlayedAt),
+                (t) => OrderingTerm.asc(t.id),
+              ]))
+            .get();
     return rows.map(_mapRow).toList();
   }
 
   Future<int> getTotalCacheBytes() async {
-    final rows = await (_db.select(_db.tracks)
-          ..where(
-            (t) =>
-                t.isPermanentDownload.equals(false) &
-                t.localFilePath.isNotNull(),
-          ))
-        .get();
+    final rows =
+        await (_db.select(_db.tracks)..where(
+              (t) =>
+                  t.isPermanentDownload.equals(false) &
+                  t.localFilePath.isNotNull(),
+            ))
+            .get();
     var total = 0;
     for (final row in rows) {
       total += row.cacheSizeBytes;
@@ -156,23 +161,25 @@ class TrackRepository {
   }
 
   Future<List<Track>> getRecentlyPlayed({int limit = 20}) async {
-    final rows = await (_db.select(_db.tracks)
-          ..where((t) => t.lastPlayedAt.isNotNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.lastPlayedAt)])
-          ..limit(limit))
-        .get();
+    final rows =
+        await (_db.select(_db.tracks)
+              ..where((t) => t.lastPlayedAt.isNotNull())
+              ..orderBy([(t) => OrderingTerm.desc(t.lastPlayedAt)])
+              ..limit(limit))
+            .get();
     return rows.map(_mapRow).toList();
   }
 
   Future<List<Track>> getMostPlayed({int limit = 20}) async {
-    final rows = await (_db.select(_db.tracks)
-          ..where((t) => t.playCount.isBiggerThanValue(0))
-          ..orderBy([
-            (t) => OrderingTerm.desc(t.playCount),
-            (t) => OrderingTerm.desc(t.lastPlayedAt),
-          ])
-          ..limit(limit))
-        .get();
+    final rows =
+        await (_db.select(_db.tracks)
+              ..where((t) => t.playCount.isBiggerThanValue(0))
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.playCount),
+                (t) => OrderingTerm.desc(t.lastPlayedAt),
+              ])
+              ..limit(limit))
+            .get();
     return rows.map(_mapRow).toList();
   }
 

@@ -24,21 +24,22 @@ class OfflineStorageRepository implements AutoCacheHook {
     required PublicMusicStorageService publicStorageService,
     http.Client? httpClient,
     Future<Directory> Function()? cacheDirectoryProvider,
-  })  : _trackRepository = trackRepository,
-        _settingsRepository = settingsRepository,
-        _streamResolver = streamResolver,
-        _metadataEmbedder = metadataEmbedder,
-        _publicStorageService = publicStorageService,
-        _httpClient = httpClient ?? http.Client(),
-        _cacheDirectoryProvider = cacheDirectoryProvider ??
-            (() async {
-              final support = await getApplicationSupportDirectory();
-              final dir = Directory(p.join(support.path, 'smart_cache'));
-              if (!dir.existsSync()) {
-                await dir.create(recursive: true);
-              }
-              return dir;
-            });
+  }) : _trackRepository = trackRepository,
+       _settingsRepository = settingsRepository,
+       _streamResolver = streamResolver,
+       _metadataEmbedder = metadataEmbedder,
+       _publicStorageService = publicStorageService,
+       _httpClient = httpClient ?? http.Client(),
+       _cacheDirectoryProvider =
+           cacheDirectoryProvider ??
+           (() async {
+             final support = await getApplicationSupportDirectory();
+             final dir = Directory(p.join(support.path, 'smart_cache'));
+             if (!dir.existsSync()) {
+               await dir.create(recursive: true);
+             }
+             return dir;
+           });
 
   static const int autoCachePlayThreshold = 2;
 
@@ -97,8 +98,10 @@ class OfflineStorageRepository implements AutoCacheHook {
 
     final userAgent = await _settingsRepository.getUserAgent();
     final rawAudio = await _downloadBytes(resolved.url, userAgent);
-    final (coverBytes, coverMime) =
-        await _fetchArtwork(track.artworkUrl, userAgent);
+    final (coverBytes, coverMime) = await _fetchArtwork(
+      track.artworkUrl,
+      userAgent,
+    );
 
     final ext = resolved.container == 'opus' ? 'opus' : 'm4a';
     final mime = ext == 'opus' ? 'audio/opus' : 'audio/mp4';
@@ -149,7 +152,10 @@ class OfflineStorageRepository implements AutoCacheHook {
     final rawAudio = await _downloadBytes(resolved.url, userAgent);
     final ext = resolved.container == 'opus' ? 'opus' : 'm4a';
     final cacheDir = await _cacheDirectoryProvider();
-    final filePath = p.join(cacheDir.path, '${_sanitizeFilename(track.id)}.$ext');
+    final filePath = p.join(
+      cacheDir.path,
+      '${_sanitizeFilename(track.id)}.$ext',
+    );
     final file = File(filePath);
     await file.writeAsBytes(rawAudio, flush: true);
 

@@ -12,8 +12,9 @@ abstract class PublicMusicStorageService {
 }
 
 class AndroidMediaStoreStorageService implements PublicMusicStorageService {
-  static const MethodChannel _channel =
-      MethodChannel('com.kadvra.kadvra/media_store');
+  static const MethodChannel _channel = MethodChannel(
+    'com.kadvra.kadvra/media_store',
+  );
 
   @override
   Future<String> saveToPublicMusic({

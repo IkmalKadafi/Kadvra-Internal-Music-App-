@@ -45,7 +45,8 @@ abstract class AudioEngine {
 /// Android Foreground Service (`mediaPlayback`) handler backed by `just_audio`.
 class KadvraAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
-  KadvraAudioHandler({AudioPlayer? player}) : _player = player ?? AudioPlayer() {
+  KadvraAudioHandler({AudioPlayer? player})
+    : _player = player ?? AudioPlayer() {
     unawaited(_configureSession());
     _player.playbackEventStream.map(_transformEvent).pipe(playbackState);
     _player.currentIndexStream.listen((index) {
@@ -81,8 +82,7 @@ class KadvraAudioHandler extends BaseAudioHandler
   }
 
   AudioSource _toAudioSource(AudioQueueEntry entry) {
-    final uri =
-        entry.isLocalFile ? Uri.file(entry.uri) : Uri.parse(entry.uri);
+    final uri = entry.isLocalFile ? Uri.file(entry.uri) : Uri.parse(entry.uri);
     return AudioSource.uri(uri, tag: _toMediaItem(entry.track));
   }
 
@@ -170,7 +170,8 @@ class KadvraAudioHandler extends BaseAudioHandler
     final loopMode = switch (repeatMode) {
       AudioServiceRepeatMode.none => LoopMode.off,
       AudioServiceRepeatMode.one => LoopMode.one,
-      AudioServiceRepeatMode.all || AudioServiceRepeatMode.group => LoopMode.all,
+      AudioServiceRepeatMode.all ||
+      AudioServiceRepeatMode.group => LoopMode.all,
     };
     await _player.setLoopMode(loopMode);
   }
@@ -215,12 +216,11 @@ class KadvraAudioEngine implements AudioEngine {
     List<AudioQueueEntry> entries, {
     int initialIndex = 0,
     Duration initialPosition = Duration.zero,
-  }) =>
-      _handler.loadQueue(
-        entries,
-        initialIndex: initialIndex,
-        initialPosition: initialPosition,
-      );
+  }) => _handler.loadQueue(
+    entries,
+    initialIndex: initialIndex,
+    initialPosition: initialPosition,
+  );
 
   @override
   Future<void> play() => _handler.play();
@@ -245,8 +245,8 @@ class KadvraAudioEngine implements AudioEngine {
 
   @override
   Future<void> setShuffleMode(bool enabled) => _handler.setShuffleMode(
-        enabled ? AudioServiceShuffleMode.all : AudioServiceShuffleMode.none,
-      );
+    enabled ? AudioServiceShuffleMode.all : AudioServiceShuffleMode.none,
+  );
 
   @override
   Future<void> setRepeatMode(KadvraRepeatMode mode) {

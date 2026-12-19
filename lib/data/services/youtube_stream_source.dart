@@ -31,7 +31,8 @@ abstract class YoutubeStreamSource {
 }
 
 class YoutubeExplodeStreamSource implements YoutubeStreamSource {
-  YoutubeExplodeStreamSource({YoutubeExplode? yt}) : _yt = yt ?? YoutubeExplode();
+  YoutubeExplodeStreamSource({YoutubeExplode? yt})
+    : _yt = yt ?? YoutubeExplode();
 
   final YoutubeExplode _yt;
 

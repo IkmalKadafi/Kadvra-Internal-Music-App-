@@ -8,7 +8,7 @@ abstract class VersionLookup {
 
 class VersionFinderService implements VersionLookup {
   VersionFinderService({required YoutubeStreamSource youtubeSource})
-      : _youtubeSource = youtubeSource;
+    : _youtubeSource = youtubeSource;
 
   final YoutubeStreamSource _youtubeSource;
 

@@ -44,13 +44,10 @@ class LrclibService {
     final list = jsonDecode(searchRes.body);
     if (list is! List) return null;
 
-    final candidates = list
-        .whereType<Map<String, dynamic>>()
-        .where((m) {
-          final lrc = m['syncedLyrics'];
-          return lrc is String && lrc.trim().isNotEmpty;
-        })
-        .toList();
+    final candidates = list.whereType<Map<String, dynamic>>().where((m) {
+      final lrc = m['syncedLyrics'];
+      return lrc is String && lrc.trim().isNotEmpty;
+    }).toList();
 
     if (candidates.isEmpty) return null;
 

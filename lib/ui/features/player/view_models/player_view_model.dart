@@ -21,12 +21,12 @@ class PlayerViewModel extends ChangeNotifier {
     required AutoCacheHook offlineHook,
     required VersionLookup versionLookup,
     required LyricsLoader lyricsLoader,
-  })  : _audioEngine = audioEngine,
-        _trackRepository = trackRepository,
-        _streamResolver = streamResolver,
-        _offlineHook = offlineHook,
-        _versionLookup = versionLookup,
-        _lyricsLoader = lyricsLoader {
+  }) : _audioEngine = audioEngine,
+       _trackRepository = trackRepository,
+       _streamResolver = streamResolver,
+       _offlineHook = offlineHook,
+       _versionLookup = versionLookup,
+       _lyricsLoader = lyricsLoader {
     abLoop = AbLoopController(
       positionStream: _audioEngine.positionStream,
       onSeek: (target) => _audioEngine.seek(target),
@@ -77,8 +77,8 @@ class PlayerViewModel extends ChangeNotifier {
 
   Track? get currentTrack =>
       _queue.isNotEmpty && _currentIndex >= 0 && _currentIndex < _queue.length
-          ? _queue[_currentIndex]
-          : null;
+      ? _queue[_currentIndex]
+      : null;
 
   bool _isPlaying = false;
   bool get isPlaying => _isPlaying;
@@ -127,21 +127,13 @@ class PlayerViewModel extends ChangeNotifier {
     if (localPath != null &&
         localPath.isNotEmpty &&
         File(localPath).existsSync()) {
-      return AudioQueueEntry(
-        track: track,
-        uri: localPath,
-        isLocalFile: true,
-      );
+      return AudioQueueEntry(track: track, uri: localPath, isLocalFile: true);
     }
 
     final resolved = track.resolvedSourceId != null
         ? await _streamResolver.resolveBySourceId(track.resolvedSourceId!)
         : await _streamResolver.resolveForTrack(track);
-    return AudioQueueEntry(
-      track: track,
-      uri: resolved.url,
-      isLocalFile: false,
-    );
+    return AudioQueueEntry(track: track, uri: resolved.url, isLocalFile: false);
   }
 
   Future<void> playTrack(Track track, {List<Track>? queue}) async {
@@ -156,8 +148,9 @@ class PlayerViewModel extends ChangeNotifier {
     try {
       await _trackRepository.upsertTrack(track);
       final persisted = await _trackRepository.getTrackById(track.id) ?? track;
-      final activeTrack =
-          persisted.hasLocalFile ? persisted : track.copyWith(playCount: persisted.playCount);
+      final activeTrack = persisted.hasLocalFile
+          ? persisted
+          : track.copyWith(playCount: persisted.playCount);
 
       final nextQueue = queue != null && queue.isNotEmpty
           ? List<Track>.of(queue)
@@ -183,17 +176,21 @@ class PlayerViewModel extends ChangeNotifier {
         } else {
           final other = _queue[i];
           if (other.hasLocalFile && File(other.localFilePath!).existsSync()) {
-            entries.add(AudioQueueEntry(
-              track: other,
-              uri: other.localFilePath!,
-              isLocalFile: true,
-            ));
+            entries.add(
+              AudioQueueEntry(
+                track: other,
+                uri: other.localFilePath!,
+                isLocalFile: true,
+              ),
+            );
           } else {
-            entries.add(AudioQueueEntry(
-              track: other,
-              uri: entry.uri,
-              isLocalFile: entry.isLocalFile,
-            ));
+            entries.add(
+              AudioQueueEntry(
+                track: other,
+                uri: entry.uri,
+                isLocalFile: entry.isLocalFile,
+              ),
+            );
           }
         }
       }
@@ -349,21 +346,20 @@ class PlayerViewModel extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      final stream = await _streamResolver.resolveBySourceId(candidate.sourceId);
+      final stream = await _streamResolver.resolveBySourceId(
+        candidate.sourceId,
+      );
       final updatedTrack = track.copyWith(
         resolvedSourceId: candidate.sourceId,
         durationMs: candidate.durationMs,
       );
-      await _audioEngine.loadQueue(
-        [
-          AudioQueueEntry(
-            track: updatedTrack,
-            uri: stream.url,
-            isLocalFile: false,
-          ),
-        ],
-        initialIndex: 0,
-      );
+      await _audioEngine.loadQueue([
+        AudioQueueEntry(
+          track: updatedTrack,
+          uri: stream.url,
+          isLocalFile: false,
+        ),
+      ], initialIndex: 0);
       _activeVersion = candidate;
       _duration = candidate.duration;
     } catch (e) {

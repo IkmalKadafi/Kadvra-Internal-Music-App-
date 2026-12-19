@@ -1,122 +1,108 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:kadvra/app.dart';
+import 'package:kadvra/data/database/app_database.dart';
+import 'package:kadvra/data/repositories/bilingual_lyrics_repository.dart';
+import 'package:kadvra/data/repositories/offline_storage_repository.dart';
+import 'package:kadvra/data/repositories/playlist_repository.dart';
+import 'package:kadvra/data/repositories/settings_repository.dart';
+import 'package:kadvra/data/repositories/track_repository.dart';
+import 'package:kadvra/data/services/audio_metadata_embedder.dart';
+import 'package:kadvra/data/services/itunes_catalog_service.dart';
+import 'package:kadvra/data/services/kadvra_audio_handler.dart';
+import 'package:kadvra/data/services/lrclib_service.dart';
+import 'package:kadvra/data/services/mlkit_translation_gateway.dart';
+import 'package:kadvra/data/services/piped_api_service.dart';
+import 'package:kadvra/data/services/playlist_importer_service.dart';
+import 'package:kadvra/data/services/public_music_storage_service.dart';
+import 'package:kadvra/data/services/stream_resolver_service.dart';
+import 'package:kadvra/data/services/version_finder_service.dart';
+import 'package:kadvra/data/services/youtube_stream_source.dart';
+import 'package:kadvra/ui/features/home/view_models/home_view_model.dart';
+import 'package:kadvra/ui/features/library/view_models/library_view_model.dart';
+import 'package:kadvra/ui/features/library/view_models/playlist_import_view_model.dart';
+import 'package:kadvra/ui/features/library/view_models/settings_view_model.dart';
+import 'package:kadvra/ui/features/player/view_models/player_view_model.dart';
+import 'package:kadvra/ui/features/search/view_models/search_view_model.dart';
 
-void main() {
-  runApp(const MyApp());
-}
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final database = AppDatabase();
+  final trackRepository = TrackRepository(database);
+  final playlistRepository = PlaylistRepository(database);
+  final settingsRepository = SettingsRepository(database);
 
-  // This widget is the root of your application.
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
-}
+  final itunesCatalog = ItunesCatalogService();
+  final youtubeSource = YoutubeExplodeStreamSource();
+  final pipedService = PipedApiService();
+  final streamResolver = StreamResolverService(
+    youtubeSource: youtubeSource,
+    pipedService: pipedService,
+    settingsRepository: settingsRepository,
+    trackRepository: trackRepository,
+  );
+  final versionFinder = VersionFinderService(youtubeSource: youtubeSource);
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+  final offlineStorage = OfflineStorageRepository(
+    trackRepository: trackRepository,
+    settingsRepository: settingsRepository,
+    streamResolver: streamResolver,
+    metadataEmbedder: const AudioMetadataEmbedder(),
+    publicStorageService: AndroidMediaStoreStorageService(),
+  );
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
+  final lyricsRepository = BilingualLyricsRepository(
+    database: database,
+    lrclibService: LrclibService(),
+    translationGateway: MlKitLanguageTranslationGateway(),
+  );
 
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
+  final playlistImporter = PlaylistImporterService(
+    itunesCatalog: itunesCatalog,
+    playlistSource: YoutubeExplodePlaylistSource(),
+    trackRepository: trackRepository,
+    playlistRepository: playlistRepository,
+  );
 
-  final String title;
+  final audioHandler = await AudioService.init(
+    builder: KadvraAudioHandler.new,
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'com.kadvra.kadvra.channel.audio',
+      androidNotificationChannelName: 'Kadvra Audio Playback',
+      androidNotificationOngoing: true,
+      androidStopForegroundOnPause: true,
+    ),
+  );
 
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
+  final playerViewModel = PlayerViewModel(
+    audioEngine: KadvraAudioEngine(audioHandler),
+    trackRepository: trackRepository,
+    streamResolver: streamResolver,
+    offlineHook: offlineStorage,
+    versionLookup: versionFinder,
+    lyricsLoader: lyricsRepository,
+  );
+  final homeViewModel = HomeViewModel(trackRepository: trackRepository);
+  final searchViewModel = SearchViewModel(catalog: itunesCatalog);
+  final libraryViewModel = LibraryViewModel(
+    playlistRepository: playlistRepository,
+    trackRepository: trackRepository,
+    settingsRepository: settingsRepository,
+  );
+  final importViewModel = PlaylistImportViewModel(importer: playlistImporter);
+  final settingsViewModel = SettingsViewModel(
+    settingsRepository: settingsRepository,
+  );
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
+  runApp(
+    KadvraApp(
+      playerViewModel: playerViewModel,
+      homeViewModel: homeViewModel,
+      searchViewModel: searchViewModel,
+      libraryViewModel: libraryViewModel,
+      importViewModel: importViewModel,
+      settingsViewModel: settingsViewModel,
+    ),
+  );
 }

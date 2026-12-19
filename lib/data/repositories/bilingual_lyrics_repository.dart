@@ -17,9 +17,9 @@ class BilingualLyricsRepository implements LyricsLoader {
     required AppDatabase database,
     required LrclibService lrclibService,
     required LanguageTranslationGateway translationGateway,
-  })  : _db = database,
-        _lrclibService = lrclibService,
-        _translationGateway = translationGateway;
+  }) : _db = database,
+       _lrclibService = lrclibService,
+       _translationGateway = translationGateway;
 
   final AppDatabase _db;
   final LrclibService _lrclibService;
@@ -55,8 +55,11 @@ class BilingualLyricsRepository implements LyricsLoader {
     final origLines = LrcParser.parse(rawLrc);
     if (origLines.isEmpty) return null;
 
-    final sampleText =
-        origLines.map((l) => l.text).where((t) => t.isNotEmpty).take(12).join(' ');
+    final sampleText = origLines
+        .map((l) => l.text)
+        .where((t) => t.isNotEmpty)
+        .take(12)
+        .join(' ');
     final detectedLang = await _translationGateway.identifyLanguage(sampleText);
 
     // 3. Skip translation if already Indonesian or language undetermined
@@ -76,8 +79,9 @@ class BilingualLyricsRepository implements LyricsLoader {
     }
 
     // 4. Confirm ~30MB on-device ML Kit model download on first use
-    final modelReady =
-        await _translationGateway.isIndonesianModelDownloaded(detectedLang);
+    final modelReady = await _translationGateway.isIndonesianModelDownloaded(
+      detectedLang,
+    );
     if (!modelReady) {
       final approved = await confirmModelDownload(detectedLang);
       if (!approved) {
@@ -93,10 +97,11 @@ class BilingualLyricsRepository implements LyricsLoader {
     }
 
     // 5. Translate line-by-line while preserving LRC timestamps
-    final translatedTexts = await _translationGateway.translateLinesToIndonesian(
-      lines: origLines.map((l) => l.text).toList(),
-      sourceLang: detectedLang,
-    );
+    final translatedTexts = await _translationGateway
+        .translateLinesToIndonesian(
+          lines: origLines.map((l) => l.text).toList(),
+          sourceLang: detectedLang,
+        );
     final translatedLines = <LrcLine>[];
     for (var i = 0; i < origLines.length; i++) {
       translatedLines.add(

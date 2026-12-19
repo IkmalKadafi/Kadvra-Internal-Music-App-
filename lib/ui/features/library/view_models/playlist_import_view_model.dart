@@ -4,7 +4,7 @@ import 'package:kadvra/domain/models/import_progress.dart';
 
 class PlaylistImportViewModel extends ChangeNotifier {
   PlaylistImportViewModel({required PlaylistImporter importer})
-      : _importer = importer;
+    : _importer = importer;
 
   final PlaylistImporter _importer;
 
@@ -43,7 +43,9 @@ class PlaylistImportViewModel extends ChangeNotifier {
       final summary = isYouTubePlaylistUrl(trimmed)
           ? await _importer.importFromYouTubeUrl(
               playlistUrl: trimmed,
-              customName: playlistName.trim().isEmpty ? null : playlistName.trim(),
+              customName: playlistName.trim().isEmpty
+                  ? null
+                  : playlistName.trim(),
               onProgress: (p) {
                 _progress = p;
                 notifyListeners();

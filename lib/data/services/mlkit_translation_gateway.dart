@@ -51,8 +51,9 @@ class MlKitLanguageTranslationGateway implements LanguageTranslationGateway {
     if (!await _modelManager.isModelDownloaded(source.bcpCode)) {
       await _modelManager.downloadModel(source.bcpCode, isWifiRequired: false);
     }
-    if (!await _modelManager
-        .isModelDownloaded(TranslateLanguage.indonesian.bcpCode)) {
+    if (!await _modelManager.isModelDownloaded(
+      TranslateLanguage.indonesian.bcpCode,
+    )) {
       await _modelManager.downloadModel(
         TranslateLanguage.indonesian.bcpCode,
         isWifiRequired: false,

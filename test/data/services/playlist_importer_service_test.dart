@@ -50,102 +50,111 @@ void main() {
   });
 
   group('PlaylistImporterService', () {
-    test('imports "Judul - Artis" lines with ~400ms rate limit and reports failures', () async {
-      final catalog = _FakeItunesCatalog({
-        'yellow': const Track(
-          id: 'itunes:1',
-          itunesId: 1,
-          title: 'Yellow',
-          artist: 'Coldplay',
-          album: 'Parachutes',
-          durationMs: 266000,
-        ),
-        'hymn': const Track(
-          id: 'itunes:2',
-          itunesId: 2,
-          title: 'Hymn for the Weekend',
-          artist: 'Coldplay',
-          album: 'A Head Full of Dreams',
-          durationMs: 258000,
-        ),
-      });
+    test(
+      'imports "Judul - Artis" lines with ~400ms rate limit and reports failures',
+      () async {
+        final catalog = _FakeItunesCatalog({
+          'yellow': const Track(
+            id: 'itunes:1',
+            itunesId: 1,
+            title: 'Yellow',
+            artist: 'Coldplay',
+            album: 'Parachutes',
+            durationMs: 266000,
+          ),
+          'hymn': const Track(
+            id: 'itunes:2',
+            itunesId: 2,
+            title: 'Hymn for the Weekend',
+            artist: 'Coldplay',
+            album: 'A Head Full of Dreams',
+            durationMs: 258000,
+          ),
+        });
 
-      final importer = PlaylistImporterService(
-        itunesCatalog: catalog,
-        playlistSource: _FakeYoutubePlaylistSource(
-          const YoutubePlaylistPayload(title: 'YT', items: []),
-        ),
-        trackRepository: trackRepo,
-        playlistRepository: playlistRepo,
-        delayFn: (d) async => delaysRecorded.add(d),
-      );
+        final importer = PlaylistImporterService(
+          itunesCatalog: catalog,
+          playlistSource: _FakeYoutubePlaylistSource(
+            const YoutubePlaylistPayload(title: 'YT', items: []),
+          ),
+          trackRepository: trackRepo,
+          playlistRepository: playlistRepo,
+          delayFn: (d) async => delaysRecorded.add(d),
+        );
 
-      final progressEvents = <PlaylistImportProgress>[];
-      final summary = await importer.importFromText(
-        playlistName: 'Migrated Text',
-        rawText: '''
+        final progressEvents = <PlaylistImportProgress>[];
+        final summary = await importer.importFromText(
+          playlistName: 'Migrated Text',
+          rawText: '''
 1. Yellow - Coldplay
 Invalid line without separator
 Hymn for the Weekend – Coldplay
 Unknown Song - Nobody
 ''',
-        onProgress: progressEvents.add,
-      );
+          onProgress: progressEvents.add,
+        );
 
-      expect(summary.matchedCount, 2);
-      expect(summary.failedQueries, [
-        'Invalid line without separator',
-        'Unknown Song - Nobody',
-      ]);
-      expect(progressEvents, isNotEmpty);
-      expect(progressEvents.last.isFinished, isTrue);
-      // Rate limit ~400ms applied between lookups.
-      expect(delaysRecorded.every((d) => d == const Duration(milliseconds: 400)), isTrue);
-      expect(delaysRecorded.length, greaterThanOrEqualTo(2));
+        expect(summary.matchedCount, 2);
+        expect(summary.failedQueries, [
+          'Invalid line without separator',
+          'Unknown Song - Nobody',
+        ]);
+        expect(progressEvents, isNotEmpty);
+        expect(progressEvents.last.isFinished, isTrue);
+        // Rate limit ~400ms applied between lookups.
+        expect(
+          delaysRecorded.every((d) => d == const Duration(milliseconds: 400)),
+          isTrue,
+        );
+        expect(delaysRecorded.length, greaterThanOrEqualTo(2));
 
-      final tracks = await playlistRepo.getPlaylistTracks(summary.playlistId);
-      expect(tracks.map((t) => t.id).toList(), ['itunes:1', 'itunes:2']);
-    });
+        final tracks = await playlistRepo.getPlaylistTracks(summary.playlistId);
+        expect(tracks.map((t) => t.id).toList(), ['itunes:1', 'itunes:2']);
+      },
+    );
 
-    test('imports public YouTube playlist URL and strips video noise tags', () async {
-      final catalog = _FakeItunesCatalog({
-        'fix you': const Track(
-          id: 'itunes:9',
-          itunesId: 9,
-          title: 'Fix You',
-          artist: 'Coldplay',
-          album: 'X&Y',
-          durationMs: 295000,
-        ),
-      });
-
-      final importer = PlaylistImporterService(
-        itunesCatalog: catalog,
-        playlistSource: _FakeYoutubePlaylistSource(
-          const YoutubePlaylistPayload(
-            title: 'My YT Mix',
-            items: [
-              YoutubePlaylistItem(
-                title: 'Coldplay - Fix You (Official Video)',
-                author: 'Coldplay - Topic',
-              ),
-            ],
+    test(
+      'imports public YouTube playlist URL and strips video noise tags',
+      () async {
+        final catalog = _FakeItunesCatalog({
+          'fix you': const Track(
+            id: 'itunes:9',
+            itunesId: 9,
+            title: 'Fix You',
+            artist: 'Coldplay',
+            album: 'X&Y',
+            durationMs: 295000,
           ),
-        ),
-        trackRepository: trackRepo,
-        playlistRepository: playlistRepo,
-        delayFn: (d) async => delaysRecorded.add(d),
-      );
+        });
 
-      final summary = await importer.importFromYouTubeUrl(
-        playlistUrl: 'https://www.youtube.com/playlist?list=PL123456',
-      );
+        final importer = PlaylistImporterService(
+          itunesCatalog: catalog,
+          playlistSource: _FakeYoutubePlaylistSource(
+            const YoutubePlaylistPayload(
+              title: 'My YT Mix',
+              items: [
+                YoutubePlaylistItem(
+                  title: 'Coldplay - Fix You (Official Video)',
+                  author: 'Coldplay - Topic',
+                ),
+              ],
+            ),
+          ),
+          trackRepository: trackRepo,
+          playlistRepository: playlistRepo,
+          delayFn: (d) async => delaysRecorded.add(d),
+        );
 
-      expect(summary.playlistName, 'My YT Mix');
-      expect(summary.matchedCount, 1);
-      expect(summary.failedQueries, isEmpty);
-      final tracks = await playlistRepo.getPlaylistTracks(summary.playlistId);
-      expect(tracks.single.id, 'itunes:9');
-    });
+        final summary = await importer.importFromYouTubeUrl(
+          playlistUrl: 'https://www.youtube.com/playlist?list=PL123456',
+        );
+
+        expect(summary.playlistName, 'My YT Mix');
+        expect(summary.matchedCount, 1);
+        expect(summary.failedQueries, isEmpty);
+        final tracks = await playlistRepo.getPlaylistTracks(summary.playlistId);
+        expect(tracks.single.id, 'itunes:9');
+      },
+    );
   });
 }

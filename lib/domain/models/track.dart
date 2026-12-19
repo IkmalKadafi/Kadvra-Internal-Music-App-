@@ -90,18 +90,18 @@ class Track {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        itunesId,
-        title,
-        artist,
-        album,
-        durationMs,
-        artworkUrl,
-        resolvedSourceId,
-        playCount,
-        lastPlayedAt,
-        localFilePath,
-        isPermanentDownload,
-        cacheSizeBytes,
-      );
+    id,
+    itunesId,
+    title,
+    artist,
+    album,
+    durationMs,
+    artworkUrl,
+    resolvedSourceId,
+    playCount,
+    lastPlayedAt,
+    localFilePath,
+    isPermanentDownload,
+    cacheSizeBytes,
+  );
 }

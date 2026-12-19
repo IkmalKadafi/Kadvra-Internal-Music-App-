@@ -16,10 +16,15 @@ class PlaylistRepository {
     return 'pl_${ts}_$rand';
   }
 
-  Future<Playlist> createPlaylist(String name, {String description = ''}) async {
+  Future<Playlist> createPlaylist(
+    String name, {
+    String description = '',
+  }) async {
     final id = _generateId();
     final createdAt = DateTime.now().toUtc();
-    await _db.into(_db.playlists).insert(
+    await _db
+        .into(_db.playlists)
+        .insert(
           PlaylistsCompanion.insert(
             id: id,
             name: name.trim(),
@@ -38,23 +43,24 @@ class PlaylistRepository {
 
   Future<void> deletePlaylist(String playlistId) async {
     await _db.transaction(() async {
-      await (_db.delete(_db.playlistTracks)
-            ..where((pt) => pt.playlistId.equals(playlistId)))
-          .go();
-      await (_db.delete(_db.playlists)..where((p) => p.id.equals(playlistId)))
-          .go();
+      await (_db.delete(
+        _db.playlistTracks,
+      )..where((pt) => pt.playlistId.equals(playlistId))).go();
+      await (_db.delete(
+        _db.playlists,
+      )..where((p) => p.id.equals(playlistId))).go();
     });
   }
 
   Future<List<Playlist>> getAllPlaylists() async {
-    final rows = await (_db.select(_db.playlists)
-          ..orderBy([(p) => OrderingTerm.desc(p.createdAt)]))
-        .get();
+    final rows = await (_db.select(
+      _db.playlists,
+    )..orderBy([(p) => OrderingTerm.desc(p.createdAt)])).get();
     final results = <Playlist>[];
     for (final row in rows) {
-      final items = await (_db.select(_db.playlistTracks)
-            ..where((pt) => pt.playlistId.equals(row.id)))
-          .get();
+      final items = await (_db.select(
+        _db.playlistTracks,
+      )..where((pt) => pt.playlistId.equals(row.id))).get();
       results.add(
         Playlist(
           id: row.id,
@@ -70,23 +76,26 @@ class PlaylistRepository {
 
   Future<void> addTrackToPlaylist(String playlistId, String trackId) async {
     await _db.transaction(() async {
-      final existing = await (_db.select(_db.playlistTracks)
-            ..where(
-              (pt) =>
-                  pt.playlistId.equals(playlistId) &
-                  pt.trackId.equals(trackId),
-            ))
-          .getSingleOrNull();
+      final existing =
+          await (_db.select(_db.playlistTracks)..where(
+                (pt) =>
+                    pt.playlistId.equals(playlistId) &
+                    pt.trackId.equals(trackId),
+              ))
+              .getSingleOrNull();
       if (existing != null) return;
 
-      final current = await (_db.select(_db.playlistTracks)
-            ..where((pt) => pt.playlistId.equals(playlistId))
-            ..orderBy([(pt) => OrderingTerm.desc(pt.position)])
-            ..limit(1))
-          .getSingleOrNull();
+      final current =
+          await (_db.select(_db.playlistTracks)
+                ..where((pt) => pt.playlistId.equals(playlistId))
+                ..orderBy([(pt) => OrderingTerm.desc(pt.position)])
+                ..limit(1))
+              .getSingleOrNull();
       final nextPosition = current == null ? 0 : current.position + 1;
 
-      await _db.into(_db.playlistTracks).insert(
+      await _db
+          .into(_db.playlistTracks)
+          .insert(
             PlaylistTracksCompanion.insert(
               playlistId: playlistId,
               trackId: trackId,
@@ -96,14 +105,15 @@ class PlaylistRepository {
     });
   }
 
-  Future<void> removeTrackFromPlaylist(String playlistId, String trackId) async {
+  Future<void> removeTrackFromPlaylist(
+    String playlistId,
+    String trackId,
+  ) async {
     await _db.transaction(() async {
-      await (_db.delete(_db.playlistTracks)
-            ..where(
-              (pt) =>
-                  pt.playlistId.equals(playlistId) &
-                  pt.trackId.equals(trackId),
-            ))
+      await (_db.delete(_db.playlistTracks)..where(
+            (pt) =>
+                pt.playlistId.equals(playlistId) & pt.trackId.equals(trackId),
+          ))
           .go();
       await _normalizePositions(playlistId);
     });
@@ -115,10 +125,11 @@ class PlaylistRepository {
     int newIndex,
   ) async {
     await _db.transaction(() async {
-      final rows = await (_db.select(_db.playlistTracks)
-            ..where((pt) => pt.playlistId.equals(playlistId))
-            ..orderBy([(pt) => OrderingTerm.asc(pt.position)]))
-          .get();
+      final rows =
+          await (_db.select(_db.playlistTracks)
+                ..where((pt) => pt.playlistId.equals(playlistId))
+                ..orderBy([(pt) => OrderingTerm.asc(pt.position)]))
+              .get();
       if (oldIndex < 0 ||
           oldIndex >= rows.length ||
           newIndex < 0 ||
@@ -130,43 +141,43 @@ class PlaylistRepository {
       mutable.insert(newIndex, moved);
 
       for (var i = 0; i < mutable.length; i++) {
-        await (_db.update(_db.playlistTracks)
-              ..where(
-                (pt) =>
-                    pt.playlistId.equals(playlistId) &
-                    pt.trackId.equals(mutable[i].trackId),
-              ))
+        await (_db.update(_db.playlistTracks)..where(
+              (pt) =>
+                  pt.playlistId.equals(playlistId) &
+                  pt.trackId.equals(mutable[i].trackId),
+            ))
             .write(PlaylistTracksCompanion(position: Value(i)));
       }
     });
   }
 
   Future<void> _normalizePositions(String playlistId) async {
-    final rows = await (_db.select(_db.playlistTracks)
-          ..where((pt) => pt.playlistId.equals(playlistId))
-          ..orderBy([(pt) => OrderingTerm.asc(pt.position)]))
-        .get();
+    final rows =
+        await (_db.select(_db.playlistTracks)
+              ..where((pt) => pt.playlistId.equals(playlistId))
+              ..orderBy([(pt) => OrderingTerm.asc(pt.position)]))
+            .get();
     for (var i = 0; i < rows.length; i++) {
-      await (_db.update(_db.playlistTracks)
-            ..where(
-              (pt) =>
-                  pt.playlistId.equals(playlistId) &
-                  pt.trackId.equals(rows[i].trackId),
-            ))
+      await (_db.update(_db.playlistTracks)..where(
+            (pt) =>
+                pt.playlistId.equals(playlistId) &
+                pt.trackId.equals(rows[i].trackId),
+          ))
           .write(PlaylistTracksCompanion(position: Value(i)));
     }
   }
 
   Future<List<Track>> getPlaylistTracks(String playlistId) async {
-    final joined = await (_db.select(_db.playlistTracks).join([
-      innerJoin(
-        _db.tracks,
-        _db.tracks.id.equalsExp(_db.playlistTracks.trackId),
-      ),
-    ])
-          ..where(_db.playlistTracks.playlistId.equals(playlistId))
-          ..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]))
-        .get();
+    final joined =
+        await (_db.select(_db.playlistTracks).join([
+                innerJoin(
+                  _db.tracks,
+                  _db.tracks.id.equalsExp(_db.playlistTracks.trackId),
+                ),
+              ])
+              ..where(_db.playlistTracks.playlistId.equals(playlistId))
+              ..orderBy([OrderingTerm.asc(_db.playlistTracks.position)]))
+            .get();
 
     return joined.map((row) {
       final t = row.readTable(_db.tracks);

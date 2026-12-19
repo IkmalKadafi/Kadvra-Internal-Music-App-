@@ -30,7 +30,10 @@ class ItunesTrackDto {
 
   static String? upgradeArtworkUrl(String? raw) {
     if (raw == null || raw.isEmpty) return null;
-    return raw.replaceAll(RegExp(r'\d+x\d+bb\.(jpg|jpeg|png)$'), '600x600bb.jpg');
+    return raw.replaceAll(
+      RegExp(r'\d+x\d+bb\.(jpg|jpeg|png)$'),
+      '600x600bb.jpg',
+    );
   }
 
   Track toDomain() {

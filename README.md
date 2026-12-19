@@ -38,7 +38,7 @@ Arsitektur mengikuti lapisan **Data → Domain → UI (MVVM)**:
 
 ```bash
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
 dart analyze
 flutter test
 ```

@@ -77,8 +77,9 @@ void main() {
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('kadvra_offline_test_');
     cacheDir = await Directory(p.join(tempDir.path, 'cache')).create();
-    publicMusicDir = await Directory(p.join(tempDir.path, 'Music', 'Kadvra'))
-        .create(recursive: true);
+    publicMusicDir = await Directory(
+      p.join(tempDir.path, 'Music', 'Kadvra'),
+    ).create(recursive: true);
 
     db = AppDatabase.forTesting(NativeDatabase.memory());
     trackRepo = TrackRepository(db);
@@ -112,27 +113,30 @@ void main() {
   });
 
   Track mkTrack(String id, String title) => Track(
-        id: id,
-        title: title,
-        artist: 'Artist',
-        album: 'Album',
-        durationMs: 200000,
-        artworkUrl: 'https://img.example/cover.jpg',
-      );
+    id: id,
+    title: title,
+    artist: 'Artist',
+    album: 'Album',
+    durationMs: 200000,
+    artworkUrl: 'https://img.example/cover.jpg',
+  );
 
   group('OfflineStorageRepository', () {
-    test('downloads permanently to Music/Kadvra with isPermanentDownload=true', () async {
-      final track = mkTrack('t1', 'My Song');
-      await trackRepo.upsertTrack(track);
+    test(
+      'downloads permanently to Music/Kadvra with isPermanentDownload=true',
+      () async {
+        final track = mkTrack('t1', 'My Song');
+        await trackRepo.upsertTrack(track);
 
-      final savedPath = await offlineRepo.downloadPermanently(track);
-      expect(savedPath, endsWith('.m4a'));
-      expect(File(savedPath).existsSync(), isTrue);
+        final savedPath = await offlineRepo.downloadPermanently(track);
+        expect(savedPath, endsWith('.m4a'));
+        expect(File(savedPath).existsSync(), isTrue);
 
-      final stored = await trackRepo.getTrackById('t1');
-      expect(stored!.isPermanentDownload, isTrue);
-      expect(stored.localFilePath, savedPath);
-    });
+        final stored = await trackRepo.getTrackById('t1');
+        expect(stored!.isPermanentDownload, isTrue);
+        expect(stored.localFilePath, savedPath);
+      },
+    );
 
     test('smart auto-cache triggers only after playCount > 2', () async {
       final track = mkTrack('t2', 'Replay Me');
@@ -153,65 +157,71 @@ void main() {
       expect(File(stored.localFilePath!).existsSync(), isTrue);
     });
 
-    test('LRU eviction deletes oldest auto-cached tracks and preserves permanent downloads', () async {
-      await settingsRepo.setCacheQuotaBytes(700);
+    test(
+      'LRU eviction deletes oldest auto-cached tracks and preserves permanent downloads',
+      () async {
+        await settingsRepo.setCacheQuotaBytes(700);
 
-      final permFile = File(p.join(publicMusicDir.path, 'perm.m4a'))
-        ..writeAsBytesSync(List<int>.filled(500, 1));
-      final oldCache = File(p.join(cacheDir.path, 'old.m4a'))
-        ..writeAsBytesSync(List<int>.filled(400, 2));
-      final midCache = File(p.join(cacheDir.path, 'mid.m4a'))
-        ..writeAsBytesSync(List<int>.filled(400, 3));
-      final newCache = File(p.join(cacheDir.path, 'new.m4a'))
-        ..writeAsBytesSync(List<int>.filled(300, 4));
+        final permFile = File(p.join(publicMusicDir.path, 'perm.m4a'))
+          ..writeAsBytesSync(List<int>.filled(500, 1));
+        final oldCache = File(p.join(cacheDir.path, 'old.m4a'))
+          ..writeAsBytesSync(List<int>.filled(400, 2));
+        final midCache = File(p.join(cacheDir.path, 'mid.m4a'))
+          ..writeAsBytesSync(List<int>.filled(400, 3));
+        final newCache = File(p.join(cacheDir.path, 'new.m4a'))
+          ..writeAsBytesSync(List<int>.filled(300, 4));
 
-      await trackRepo.upsertTrack(mkTrack('perm', 'Permanent'));
-      await trackRepo.updateLocalStorage(
-        'perm',
-        localFilePath: permFile.path,
-        isPermanentDownload: true,
-        cacheSizeBytes: 500,
-      );
-      await trackRepo.recordPlay('perm', playedAt: DateTime.utc(2026, 1, 1));
+        await trackRepo.upsertTrack(mkTrack('perm', 'Permanent'));
+        await trackRepo.updateLocalStorage(
+          'perm',
+          localFilePath: permFile.path,
+          isPermanentDownload: true,
+          cacheSizeBytes: 500,
+        );
+        await trackRepo.recordPlay('perm', playedAt: DateTime.utc(2026, 1, 1));
 
-      await trackRepo.upsertTrack(mkTrack('old', 'Old Cache'));
-      await trackRepo.updateLocalStorage(
-        'old',
-        localFilePath: oldCache.path,
-        isPermanentDownload: false,
-        cacheSizeBytes: 400,
-      );
-      await trackRepo.recordPlay('old', playedAt: DateTime.utc(2026, 1, 2));
+        await trackRepo.upsertTrack(mkTrack('old', 'Old Cache'));
+        await trackRepo.updateLocalStorage(
+          'old',
+          localFilePath: oldCache.path,
+          isPermanentDownload: false,
+          cacheSizeBytes: 400,
+        );
+        await trackRepo.recordPlay('old', playedAt: DateTime.utc(2026, 1, 2));
 
-      await trackRepo.upsertTrack(mkTrack('mid', 'Mid Cache'));
-      await trackRepo.updateLocalStorage(
-        'mid',
-        localFilePath: midCache.path,
-        isPermanentDownload: false,
-        cacheSizeBytes: 400,
-      );
-      await trackRepo.recordPlay('mid', playedAt: DateTime.utc(2026, 1, 3));
+        await trackRepo.upsertTrack(mkTrack('mid', 'Mid Cache'));
+        await trackRepo.updateLocalStorage(
+          'mid',
+          localFilePath: midCache.path,
+          isPermanentDownload: false,
+          cacheSizeBytes: 400,
+        );
+        await trackRepo.recordPlay('mid', playedAt: DateTime.utc(2026, 1, 3));
 
-      await trackRepo.upsertTrack(mkTrack('new', 'New Cache'));
-      await trackRepo.updateLocalStorage(
-        'new',
-        localFilePath: newCache.path,
-        isPermanentDownload: false,
-        cacheSizeBytes: 300,
-      );
-      await trackRepo.recordPlay('new', playedAt: DateTime.utc(2026, 1, 4));
+        await trackRepo.upsertTrack(mkTrack('new', 'New Cache'));
+        await trackRepo.updateLocalStorage(
+          'new',
+          localFilePath: newCache.path,
+          isPermanentDownload: false,
+          cacheSizeBytes: 300,
+        );
+        await trackRepo.recordPlay('new', playedAt: DateTime.utc(2026, 1, 4));
 
-      // Total auto-cache = 1100 > quota 700 -> evict 'old' (400), leaving mid (400) + new (300) = 700
-      final evictedCount = await offlineRepo.enforceCacheQuota();
-      expect(evictedCount, 1);
+        // Total auto-cache = 1100 > quota 700 -> evict 'old' (400), leaving mid (400) + new (300) = 700
+        final evictedCount = await offlineRepo.enforceCacheQuota();
+        expect(evictedCount, 1);
 
-      expect(oldCache.existsSync(), isFalse);
-      expect(midCache.existsSync(), isTrue);
-      expect(newCache.existsSync(), isTrue);
-      expect(permFile.existsSync(), isTrue);
+        expect(oldCache.existsSync(), isFalse);
+        expect(midCache.existsSync(), isTrue);
+        expect(newCache.existsSync(), isTrue);
+        expect(permFile.existsSync(), isTrue);
 
-      expect((await trackRepo.getTrackById('old'))!.localFilePath, isNull);
-      expect((await trackRepo.getTrackById('perm'))!.isPermanentDownload, isTrue);
-    });
+        expect((await trackRepo.getTrackById('old'))!.localFilePath, isNull);
+        expect(
+          (await trackRepo.getTrackById('perm'))!.isPermanentDownload,
+          isTrue,
+        );
+      },
+    );
   });
 }

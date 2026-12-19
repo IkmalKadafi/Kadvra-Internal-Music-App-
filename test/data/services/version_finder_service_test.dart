@@ -55,25 +55,36 @@ class _FakeYoutubeSearch implements YoutubeStreamSource {
 }
 
 void main() {
-  test('VersionFinderService collects Studio, Live, Acoustic, and Remix/Cover candidates', () async {
-    final service = VersionFinderService(youtubeSource: _FakeYoutubeSearch());
-    const track = Track(
-      id: 'itunes:1',
-      title: 'Hotel California',
-      artist: 'Eagles',
-      album: 'Hotel California',
-      durationMs: 391000,
-    );
+  test(
+    'VersionFinderService collects Studio, Live, Acoustic, and Remix/Cover candidates',
+    () async {
+      final service = VersionFinderService(youtubeSource: _FakeYoutubeSearch());
+      const track = Track(
+        id: 'itunes:1',
+        title: 'Hotel California',
+        artist: 'Eagles',
+        album: 'Hotel California',
+        durationMs: 391000,
+      );
 
-    final versions = await service.findVersions(track);
-    final types = versions.map((v) => v.versionType).toSet();
+      final versions = await service.findVersions(track);
+      final types = versions.map((v) => v.versionType).toSet();
 
-    expect(types, containsAll([
-      VersionType.studio,
-      VersionType.live,
-      VersionType.acoustic,
-      VersionType.remixCover,
-    ]));
-    expect(versions.firstWhere((v) => v.versionType == VersionType.studio).isOfficialOrTopic, isTrue);
-  });
+      expect(
+        types,
+        containsAll([
+          VersionType.studio,
+          VersionType.live,
+          VersionType.acoustic,
+          VersionType.remixCover,
+        ]),
+      );
+      expect(
+        versions
+            .firstWhere((v) => v.versionType == VersionType.studio)
+            .isOfficialOrTopic,
+        isTrue,
+      );
+    },
+  );
 }

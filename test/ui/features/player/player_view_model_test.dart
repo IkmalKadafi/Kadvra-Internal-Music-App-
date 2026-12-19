@@ -137,20 +137,21 @@ class _FakeOfflineHook implements AutoCacheHook {
   }
 
   @override
-  Future<String> downloadPermanently(Track track) async => '/Music/Kadvra/${track.title}.m4a';
+  Future<String> downloadPermanently(Track track) async =>
+      '/Music/Kadvra/${track.title}.m4a';
 }
 
 class _FakeVersionFinder implements VersionLookup {
   @override
   Future<List<AudioVersionCandidate>> findVersions(Track track) async => const [
-        AudioVersionCandidate(
-          sourceId: 'yt:live99',
-          title: 'Song (Live)',
-          author: 'Artist',
-          durationMs: 210000,
-          versionType: VersionType.live,
-        ),
-      ];
+    AudioVersionCandidate(
+      sourceId: 'yt:live99',
+      title: 'Song (Live)',
+      author: 'Artist',
+      durationMs: 210000,
+      versionType: VersionType.live,
+    ),
+  ];
 }
 
 class _FakeLyricsLoader implements LyricsLoader {
@@ -158,8 +159,7 @@ class _FakeLyricsLoader implements LyricsLoader {
   Future<BilingualLyrics?> loadLyrics(
     Track track, {
     required Future<bool> Function(String sourceLang) confirmModelDownload,
-  }) async =>
-      null;
+  }) async => null;
 }
 
 void main() {
@@ -192,24 +192,44 @@ void main() {
     await db.close();
   });
 
-  const t1 = Track(id: 't1', title: 'Alpha', artist: 'A', album: 'Alb', durationMs: 180000);
-  const t2 = Track(id: 't2', title: 'Beta', artist: 'B', album: 'Alb', durationMs: 200000);
+  const t1 = Track(
+    id: 't1',
+    title: 'Alpha',
+    artist: 'A',
+    album: 'Alb',
+    durationMs: 180000,
+  );
+  const t2 = Track(
+    id: 't2',
+    title: 'Beta',
+    artist: 'B',
+    album: 'Alb',
+    durationMs: 200000,
+  );
 
-  test('plays local file directly offline without calling StreamResolver', () async {
-    final tmp = await File('${Directory.systemTemp.path}/kadvra_local_test.m4a').create();
-    addTearDown(() async {
-      if (tmp.existsSync()) await tmp.delete();
-    });
-    final offlineTrack = t1.copyWith(localFilePath: tmp.path, isPermanentDownload: true);
+  test(
+    'plays local file directly offline without calling StreamResolver',
+    () async {
+      final tmp = await File(
+        '${Directory.systemTemp.path}/kadvra_local_test.m4a',
+      ).create();
+      addTearDown(() async {
+        if (tmp.existsSync()) await tmp.delete();
+      });
+      final offlineTrack = t1.copyWith(
+        localFilePath: tmp.path,
+        isPermanentDownload: true,
+      );
 
-    await vm.playTrack(offlineTrack, queue: [offlineTrack, t2]);
+      await vm.playTrack(offlineTrack, queue: [offlineTrack, t2]);
 
-    expect(resolver.resolveTrackCalls, 0);
-    expect(engine.loadedEntries.first.isLocalFile, isTrue);
-    expect(engine.loadedEntries.first.uri, tmp.path);
-    expect(offlineHook.checkedTrackIds, ['t1']);
-    expect((await trackRepo.getTrackById('t1'))!.playCount, 1);
-  });
+      expect(resolver.resolveTrackCalls, 0);
+      expect(engine.loadedEntries.first.isLocalFile, isTrue);
+      expect(engine.loadedEntries.first.uri, tmp.path);
+      expect(offlineHook.checkedTrackIds, ['t1']);
+      expect((await trackRepo.getTrackById('t1'))!.playCount, 1);
+    },
+  );
 
   test('manages queue reorder, shuffle, and repeat cycle', () async {
     await vm.playTrack(t1, queue: [t1, t2]);
@@ -229,32 +249,41 @@ void main() {
     expect(vm.repeatMode, KadvraRepeatMode.off);
   });
 
-  test('applies DSP tempo (0.75-1.50 step 0.05) and pitch (-6..+6 semitones) with reset', () async {
-    await vm.setTempo(1.23); // snaps to 1.25
-    expect(vm.dspSettings.tempo, 1.25);
-    expect(engine.lastSpeed, 1.25);
+  test(
+    'applies DSP tempo (0.75-1.50 step 0.05) and pitch (-6..+6 semitones) with reset',
+    () async {
+      await vm.setTempo(1.23); // snaps to 1.25
+      expect(vm.dspSettings.tempo, 1.25);
+      expect(engine.lastSpeed, 1.25);
 
-    await vm.setTempo(2.0); // clamps to 1.50
-    expect(vm.dspSettings.tempo, 1.50);
+      await vm.setTempo(2.0); // clamps to 1.50
+      expect(vm.dspSettings.tempo, 1.50);
 
-    await vm.setPitchSemitones(9); // clamps to +6
-    expect(vm.dspSettings.pitchSemitones, 6);
-    expect(engine.lastPitch, closeTo(DspSettings(pitchSemitones: 6).pitchFactor, 0.0001));
+      await vm.setPitchSemitones(9); // clamps to +6
+      expect(vm.dspSettings.pitchSemitones, 6);
+      expect(
+        engine.lastPitch,
+        closeTo(DspSettings(pitchSemitones: 6).pitchFactor, 0.0001),
+      );
 
-    await vm.resetDsp();
-    expect(vm.dspSettings, DspSettings.flat);
-    expect(engine.lastSpeed, 1.0);
-    expect(engine.lastPitch, 1.0);
-  });
+      await vm.resetDsp();
+      expect(vm.dspSettings, DspSettings.flat);
+      expect(engine.lastSpeed, 1.0);
+      expect(engine.lastPitch, 1.0);
+    },
+  );
 
-  test('switches active version candidate seamlessly via resolveBySourceId', () async {
-    await vm.playTrack(t1, queue: [t1]);
-    await vm.loadVersionsForCurrentTrack();
-    expect(vm.versions, hasLength(1));
+  test(
+    'switches active version candidate seamlessly via resolveBySourceId',
+    () async {
+      await vm.playTrack(t1, queue: [t1]);
+      await vm.loadVersionsForCurrentTrack();
+      expect(vm.versions, hasLength(1));
 
-    await vm.switchToVersion(vm.versions.single);
-    expect(resolver.resolveByIdCalls, 1);
-    expect(resolver.lastSourceId, 'yt:live99');
-    expect(vm.activeVersion?.versionType, VersionType.live);
-  });
+      await vm.switchToVersion(vm.versions.single);
+      expect(resolver.resolveByIdCalls, 1);
+      expect(resolver.lastSourceId, 'yt:live99');
+      expect(vm.activeVersion?.versionType, VersionType.live);
+    },
+  );
 }

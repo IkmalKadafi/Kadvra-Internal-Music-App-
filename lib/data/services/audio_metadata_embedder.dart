@@ -130,8 +130,11 @@ class AudioMetadataEmbedder {
       final type = String.fromCharCodes(bytes.sublist(offset + 4, offset + 8));
       var headerLen = 8;
       if (size == 1 && offset + 16 <= end) {
-        size = ByteData.sublistView(bytes, offset + 8, offset + 16)
-            .getUint64(0, Endian.big);
+        size = ByteData.sublistView(
+          bytes,
+          offset + 8,
+          offset + 16,
+        ).getUint64(0, Endian.big);
         headerLen = 16;
       } else if (size == 0) {
         size = end - offset;
@@ -196,12 +199,16 @@ class AudioMetadataEmbedder {
     while (offset + 8 <= audioBytes.length) {
       final bd = ByteData.sublistView(audioBytes, offset, offset + 8);
       var size = bd.getUint32(0, Endian.big);
-      final type =
-          String.fromCharCodes(audioBytes.sublist(offset + 4, offset + 8));
+      final type = String.fromCharCodes(
+        audioBytes.sublist(offset + 4, offset + 8),
+      );
       var headerLen = 8;
       if (size == 1 && offset + 16 <= audioBytes.length) {
-        size = ByteData.sublistView(audioBytes, offset + 8, offset + 16)
-            .getUint64(0, Endian.big);
+        size = ByteData.sublistView(
+          audioBytes,
+          offset + 8,
+          offset + 16,
+        ).getUint64(0, Endian.big);
         headerLen = 16;
       } else if (size == 0) {
         size = audioBytes.length - offset;
@@ -226,8 +233,9 @@ class AudioMetadataEmbedder {
     while (childOff + 8 <= moovEnd) {
       final cBd = ByteData.sublistView(audioBytes, childOff, childOff + 8);
       var cSize = cBd.getUint32(0, Endian.big);
-      final cType =
-          String.fromCharCodes(audioBytes.sublist(childOff + 4, childOff + 8));
+      final cType = String.fromCharCodes(
+        audioBytes.sublist(childOff + 4, childOff + 8),
+      );
       if (cSize == 0) cSize = moovEnd - childOff;
       if (cSize < 8 || childOff + cSize > moovEnd) break;
       if (cType != 'udta') {
@@ -372,27 +380,31 @@ class AudioMetadataEmbedder {
 
         final payload = BytesBuilder(copy: false)
           ..add(utf8.encode('OpusTags'))
-          ..add((ByteData(4)..setUint32(0, vendor.length, Endian.little))
-              .buffer
-              .asUint8List())
+          ..add(
+            (ByteData(
+              4,
+            )..setUint32(0, vendor.length, Endian.little)).buffer.asUint8List(),
+          )
           ..add(vendor)
-          ..add((ByteData(4)..setUint32(0, comments.length, Endian.little))
-              .buffer
-              .asUint8List());
+          ..add(
+            (ByteData(4)..setUint32(0, comments.length, Endian.little)).buffer
+                .asUint8List(),
+          );
         for (final comment in comments) {
           final encoded = utf8.encode(comment);
           payload.add(
-            (ByteData(4)..setUint32(0, encoded.length, Endian.little))
-                .buffer
+            (ByteData(4)..setUint32(0, encoded.length, Endian.little)).buffer
                 .asUint8List(),
           );
           payload.add(encoded);
         }
 
-        out.add(_buildOggPage(
-          audioBytes.sublist(offset, offset + 26),
-          payload.toBytes(),
-        ));
+        out.add(
+          _buildOggPage(
+            audioBytes.sublist(offset, offset + 26),
+            payload.toBytes(),
+          ),
+        );
         replaced = true;
       } else {
         out.add(audioBytes.sublist(offset, pageEnd));

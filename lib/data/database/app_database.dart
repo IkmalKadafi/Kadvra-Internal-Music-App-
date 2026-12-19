@@ -69,8 +69,7 @@ class AppConfig extends Table {
   tables: [Tracks, Playlists, PlaylistTracks, LyricsCache, AppConfig],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor])
-      : super(executor ?? _openConnection());
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   AppDatabase.forTesting(super.executor);
 
@@ -98,19 +97,21 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<LyricsCacheRow?> getLyricsCache(String trackId) {
-    return (select(lyricsCache)..where((tbl) => tbl.trackId.equals(trackId)))
-        .getSingleOrNull();
+    return (select(
+      lyricsCache,
+    )..where((tbl) => tbl.trackId.equals(trackId))).getSingleOrNull();
   }
 
   Future<String?> getConfigValue(String key) async {
-    final row = await (select(appConfig)..where((tbl) => tbl.key.equals(key)))
-        .getSingleOrNull();
+    final row = await (select(
+      appConfig,
+    )..where((tbl) => tbl.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
 
   Future<void> setConfigValue(String key, String value) async {
-    await into(appConfig).insertOnConflictUpdate(
-      AppConfigCompanion.insert(key: key, value: value),
-    );
+    await into(
+      appConfig,
+    ).insertOnConflictUpdate(AppConfigCompanion.insert(key: key, value: value));
   }
 }

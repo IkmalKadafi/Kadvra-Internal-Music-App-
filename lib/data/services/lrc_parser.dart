@@ -3,7 +3,9 @@ import 'package:kadvra/domain/models/synced_lyrics.dart';
 class LrcParser {
   const LrcParser._();
 
-  static final RegExp _timestampPattern = RegExp(r'\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]');
+  static final RegExp _timestampPattern = RegExp(
+    r'\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]',
+  );
 
   static List<LrcLine> parse(String rawLrc) {
     final parsed = <LrcLine>[];
@@ -24,7 +26,11 @@ class LrcParser {
         }
         parsed.add(
           LrcLine(
-            timestamp: Duration(minutes: min, seconds: sec, milliseconds: millis),
+            timestamp: Duration(
+              minutes: min,
+              seconds: sec,
+              milliseconds: millis,
+            ),
             text: text,
           ),
         );
@@ -53,9 +59,13 @@ class LrcParser {
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
       final minutes = line.timestamp.inMinutes.toString().padLeft(2, '0');
-      final seconds = (line.timestamp.inSeconds % 60).toString().padLeft(2, '0');
-      final centis =
-          ((line.timestamp.inMilliseconds % 1000) ~/ 10).toString().padLeft(2, '0');
+      final seconds = (line.timestamp.inSeconds % 60).toString().padLeft(
+        2,
+        '0',
+      );
+      final centis = ((line.timestamp.inMilliseconds % 1000) ~/ 10)
+          .toString()
+          .padLeft(2, '0');
       if (i > 0) buf.writeln();
       buf.write('[$minutes:$seconds.$centis]${line.text}');
     }

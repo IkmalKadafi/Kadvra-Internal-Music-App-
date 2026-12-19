@@ -82,62 +82,80 @@ void main() {
       expect(loaded.lastPlayedAt, t2);
     });
 
-    test('returns LRU eviction candidates excluding permanent downloads', () async {
-      await trackRepo.upsertTrack(sampleTrack('old-cache'));
-      await trackRepo.upsertTrack(sampleTrack('new-cache'));
-      await trackRepo.upsertTrack(sampleTrack('oldest-perm'));
+    test(
+      'returns LRU eviction candidates excluding permanent downloads',
+      () async {
+        await trackRepo.upsertTrack(sampleTrack('old-cache'));
+        await trackRepo.upsertTrack(sampleTrack('new-cache'));
+        await trackRepo.upsertTrack(sampleTrack('oldest-perm'));
 
-      await trackRepo.updateLocalStorage(
-        'old-cache',
-        localFilePath: '/cache/old.m4a',
-        isPermanentDownload: false,
-        cacheSizeBytes: 5000,
-      );
-      await trackRepo.recordPlay('old-cache', playedAt: DateTime.utc(2026, 12, 10));
+        await trackRepo.updateLocalStorage(
+          'old-cache',
+          localFilePath: '/cache/old.m4a',
+          isPermanentDownload: false,
+          cacheSizeBytes: 5000,
+        );
+        await trackRepo.recordPlay(
+          'old-cache',
+          playedAt: DateTime.utc(2026, 12, 10),
+        );
 
-      await trackRepo.updateLocalStorage(
-        'new-cache',
-        localFilePath: '/cache/new.m4a',
-        isPermanentDownload: false,
-        cacheSizeBytes: 6000,
-      );
-      await trackRepo.recordPlay('new-cache', playedAt: DateTime.utc(2026, 12, 18));
+        await trackRepo.updateLocalStorage(
+          'new-cache',
+          localFilePath: '/cache/new.m4a',
+          isPermanentDownload: false,
+          cacheSizeBytes: 6000,
+        );
+        await trackRepo.recordPlay(
+          'new-cache',
+          playedAt: DateTime.utc(2026, 12, 18),
+        );
 
-      await trackRepo.updateLocalStorage(
-        'oldest-perm',
-        localFilePath: '/Music/Kadvra/perm.m4a',
-        isPermanentDownload: true,
-        cacheSizeBytes: 9000,
-      );
-      await trackRepo.recordPlay('oldest-perm', playedAt: DateTime.utc(2026, 12, 1));
+        await trackRepo.updateLocalStorage(
+          'oldest-perm',
+          localFilePath: '/Music/Kadvra/perm.m4a',
+          isPermanentDownload: true,
+          cacheSizeBytes: 9000,
+        );
+        await trackRepo.recordPlay(
+          'oldest-perm',
+          playedAt: DateTime.utc(2026, 12, 1),
+        );
 
-      final evictable = await trackRepo.getEvictableCachedTracksLru();
-      expect(evictable.map((t) => t.id).toList(), ['old-cache', 'new-cache']);
-      expect(await trackRepo.getTotalCacheBytes(), 11000);
-    });
+        final evictable = await trackRepo.getEvictableCachedTracksLru();
+        expect(evictable.map((t) => t.id).toList(), ['old-cache', 'new-cache']);
+        expect(await trackRepo.getTotalCacheBytes(), 11000);
+      },
+    );
   });
 
   group('PlaylistRepository', () {
-    test('creates playlist, preserves insertion order, and supports reorder', () async {
-      await trackRepo.upsertTrack(sampleTrack('t1', title: 'One'));
-      await trackRepo.upsertTrack(sampleTrack('t2', title: 'Two'));
-      await trackRepo.upsertTrack(sampleTrack('t3', title: 'Three'));
+    test(
+      'creates playlist, preserves insertion order, and supports reorder',
+      () async {
+        await trackRepo.upsertTrack(sampleTrack('t1', title: 'One'));
+        await trackRepo.upsertTrack(sampleTrack('t2', title: 'Two'));
+        await trackRepo.upsertTrack(sampleTrack('t3', title: 'Three'));
 
-      final pl = await playlistRepo.createPlaylist('Favourites', description: 'Top');
-      await playlistRepo.addTrackToPlaylist(pl.id, 't1');
-      await playlistRepo.addTrackToPlaylist(pl.id, 't2');
-      await playlistRepo.addTrackToPlaylist(pl.id, 't3');
+        final pl = await playlistRepo.createPlaylist(
+          'Favourites',
+          description: 'Top',
+        );
+        await playlistRepo.addTrackToPlaylist(pl.id, 't1');
+        await playlistRepo.addTrackToPlaylist(pl.id, 't2');
+        await playlistRepo.addTrackToPlaylist(pl.id, 't3');
 
-      var ordered = await playlistRepo.getPlaylistTracks(pl.id);
-      expect(ordered.map((t) => t.id).toList(), ['t1', 't2', 't3']);
+        var ordered = await playlistRepo.getPlaylistTracks(pl.id);
+        expect(ordered.map((t) => t.id).toList(), ['t1', 't2', 't3']);
 
-      await playlistRepo.reorderTrack(pl.id, 2, 0);
-      ordered = await playlistRepo.getPlaylistTracks(pl.id);
-      expect(ordered.map((t) => t.id).toList(), ['t3', 't1', 't2']);
+        await playlistRepo.reorderTrack(pl.id, 2, 0);
+        ordered = await playlistRepo.getPlaylistTracks(pl.id);
+        expect(ordered.map((t) => t.id).toList(), ['t3', 't1', 't2']);
 
-      final playlists = await playlistRepo.getAllPlaylists();
-      expect(playlists.single.trackCount, 3);
-    });
+        final playlists = await playlistRepo.getAllPlaylists();
+        expect(playlists.single.trackCount, 3);
+      },
+    );
   });
 
   group('Lyrics cache table', () {
@@ -159,27 +177,33 @@ void main() {
   });
 
   group('SettingsRepository', () {
-    test('returns defaults and persists Piped instances, User-Agent, and quota', () async {
-      final defaults = await settingsRepo.getPipedInstances();
-      expect(defaults, isNotEmpty);
+    test(
+      'returns defaults and persists Piped instances, User-Agent, and quota',
+      () async {
+        final defaults = await settingsRepo.getPipedInstances();
+        expect(defaults, isNotEmpty);
 
-      final defaultQuota = await settingsRepo.getCacheQuotaBytes();
-      expect(defaultQuota, SettingsRepository.quota1Gb);
+        final defaultQuota = await settingsRepo.getCacheQuotaBytes();
+        expect(defaultQuota, SettingsRepository.quota1Gb);
 
-      await settingsRepo.setPipedInstances([
-        'https://pipedapi.kavin.rocks',
-        'https://custom-piped.example.org/',
-      ]);
-      expect(await settingsRepo.getPipedInstances(), [
-        'https://pipedapi.kavin.rocks',
-        'https://custom-piped.example.org',
-      ]);
+        await settingsRepo.setPipedInstances([
+          'https://pipedapi.kavin.rocks',
+          'https://custom-piped.example.org/',
+        ]);
+        expect(await settingsRepo.getPipedInstances(), [
+          'https://pipedapi.kavin.rocks',
+          'https://custom-piped.example.org',
+        ]);
 
-      await settingsRepo.setUserAgent('KadvraTest/1.0');
-      expect(await settingsRepo.getUserAgent(), 'KadvraTest/1.0');
+        await settingsRepo.setUserAgent('KadvraTest/1.0');
+        expect(await settingsRepo.getUserAgent(), 'KadvraTest/1.0');
 
-      await settingsRepo.setCacheQuotaBytes(SettingsRepository.quota500Mb);
-      expect(await settingsRepo.getCacheQuotaBytes(), SettingsRepository.quota500Mb);
-    });
+        await settingsRepo.setCacheQuotaBytes(SettingsRepository.quota500Mb);
+        expect(
+          await settingsRepo.getCacheQuotaBytes(),
+          SettingsRepository.quota500Mb,
+        );
+      },
+    );
   });
 }

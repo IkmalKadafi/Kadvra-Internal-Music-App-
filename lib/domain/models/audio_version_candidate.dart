@@ -42,13 +42,13 @@ class AudioVersionCandidate {
 
   @override
   int get hashCode => Object.hash(
-        sourceId,
-        title,
-        author,
-        durationMs,
-        versionType,
-        isOfficialOrTopic,
-      );
+    sourceId,
+    title,
+    author,
+    durationMs,
+    versionType,
+    isOfficialOrTopic,
+  );
 }
 
 class ResolvedAudioStream {

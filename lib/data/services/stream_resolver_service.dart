@@ -24,10 +24,10 @@ class StreamResolverService implements StreamResolver {
     required PipedApiService pipedService,
     required SettingsRepository settingsRepository,
     required TrackRepository trackRepository,
-  })  : _youtubeSource = youtubeSource,
-        _pipedService = pipedService,
-        _settingsRepository = settingsRepository,
-        _trackRepository = trackRepository;
+  }) : _youtubeSource = youtubeSource,
+       _pipedService = pipedService,
+       _settingsRepository = settingsRepository,
+       _trackRepository = trackRepository;
 
   static const int maxDurationDeltaMs = 7000;
 
@@ -76,8 +76,13 @@ class StreamResolverService implements StreamResolver {
       final candidates = await _youtubeSource.search(query);
       final best = _pickBestCandidate(candidates, track.durationMs);
       if (best != null) {
-        final stream = await _youtubeSource.extractBestAudioStream(best.videoId);
-        await _trackRepository.updateResolvedSourceId(track.id, stream.sourceId);
+        final stream = await _youtubeSource.extractBestAudioStream(
+          best.videoId,
+        );
+        await _trackRepository.updateResolvedSourceId(
+          track.id,
+          stream.sourceId,
+        );
         return stream;
       }
     } catch (_) {
@@ -103,7 +108,10 @@ class StreamResolverService implements StreamResolver {
           videoId: best.videoId,
           userAgent: userAgent,
         );
-        await _trackRepository.updateResolvedSourceId(track.id, stream.sourceId);
+        await _trackRepository.updateResolvedSourceId(
+          track.id,
+          stream.sourceId,
+        );
         return stream;
       } catch (_) {
         continue;

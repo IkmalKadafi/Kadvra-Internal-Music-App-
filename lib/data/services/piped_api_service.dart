@@ -17,19 +17,13 @@ class PipedApiService {
     final base = instanceUrl.endsWith('/')
         ? instanceUrl.substring(0, instanceUrl.length - 1)
         : instanceUrl;
-    final uri = Uri.parse('$base/search').replace(
-      queryParameters: {
-        'q': query,
-        'filter': 'music_songs',
-      },
-    );
+    final uri = Uri.parse(
+      '$base/search',
+    ).replace(queryParameters: {'q': query, 'filter': 'music_songs'});
 
     final response = await _client.get(
       uri,
-      headers: {
-        'User-Agent': userAgent,
-        'Accept': 'application/json',
-      },
+      headers: {'User-Agent': userAgent, 'Accept': 'application/json'},
     );
 
     if (response.statusCode != 200) {
@@ -73,10 +67,7 @@ class PipedApiService {
 
     final response = await _client.get(
       uri,
-      headers: {
-        'User-Agent': userAgent,
-        'Accept': 'application/json',
-      },
+      headers: {'User-Agent': userAgent, 'Accept': 'application/json'},
     );
 
     if (response.statusCode != 200) {
@@ -93,12 +84,13 @@ class PipedApiService {
       throw Exception('No audioStreams returned by Piped $base for $videoId');
     }
 
-    final streams = rawAudio
-        .whereType<Map<String, dynamic>>()
-        .map(PipedAudioStreamDto.fromJson)
-        .where((s) => s.url.isNotEmpty)
-        .toList()
-      ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
+    final streams =
+        rawAudio
+            .whereType<Map<String, dynamic>>()
+            .map(PipedAudioStreamDto.fromJson)
+            .where((s) => s.url.isNotEmpty)
+            .toList()
+          ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
 
     if (streams.isEmpty) {
       throw Exception('No playable audio stream URL from Piped $base');

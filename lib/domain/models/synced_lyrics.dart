@@ -1,8 +1,5 @@
 class LrcLine {
-  const LrcLine({
-    required this.timestamp,
-    required this.text,
-  });
+  const LrcLine({required this.timestamp, required this.text});
 
   final Duration timestamp;
   final String text;
