@@ -6,10 +6,12 @@ class PlaylistImportSheet extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.onImportComplete,
+    this.initialInput,
   });
 
   final PlaylistImportViewModel viewModel;
   final VoidCallback onImportComplete;
+  final String? initialInput;
 
   @override
   State<PlaylistImportSheet> createState() => _PlaylistImportSheetState();
@@ -18,6 +20,15 @@ class PlaylistImportSheet extends StatefulWidget {
 class _PlaylistImportSheetState extends State<PlaylistImportSheet> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _inputController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialInput;
+    if (initial != null && initial.trim().isNotEmpty) {
+      _inputController.text = initial.trim();
+    }
+  }
 
   @override
   void dispose() {

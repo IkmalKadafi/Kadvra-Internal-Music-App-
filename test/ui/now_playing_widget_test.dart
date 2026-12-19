@@ -180,6 +180,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Verify mockup elements: Tempo/Pitch pills, inline lyrics card, and Save Open File
+      expect(find.text('Tempo: 1.00x'), findsOneWidget);
+      expect(find.text('Pitch: 0st'), findsOneWidget);
+      expect(find.textContaining('LYRICS ('), findsOneWidget);
+      expect(find.textContaining('Save Open File'), findsOneWidget);
+
       // Set Loop A & Clear
       expect(find.text('Set A'), findsOneWidget);
       await tester.tap(find.text('Set A'));
@@ -215,8 +221,8 @@ void main() {
       expect(find.textContaining('30 MB'), findsOneWidget);
       await tester.tap(find.text('Unduh & Terjemahkan'));
       await tester.pumpAndSettle();
-      expect(find.text('Lights will guide you home'), findsOneWidget);
-      expect(find.text('Cahaya akan menuntunmu pulang'), findsOneWidget);
+      expect(find.text('Lights will guide you home'), findsWidgets);
+      expect(find.text('Cahaya akan menuntunmu pulang'), findsWidgets);
     },
   );
 }

@@ -83,7 +83,10 @@ Future<void> main() async {
     versionLookup: versionFinder,
     lyricsLoader: lyricsRepository,
   );
-  final homeViewModel = HomeViewModel(trackRepository: trackRepository);
+  final homeViewModel = HomeViewModel(
+    trackRepository: trackRepository,
+    settingsRepository: settingsRepository,
+  );
   final searchViewModel = SearchViewModel(catalog: itunesCatalog);
   final libraryViewModel = LibraryViewModel(
     playlistRepository: playlistRepository,

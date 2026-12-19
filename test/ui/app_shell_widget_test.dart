@@ -207,14 +207,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 3 primary navigation destinations
+      // 4 bottom navigation destinations matching mockup
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Search'), findsOneWidget);
       expect(find.text('Library'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('KADVRA'), findsOneWidget);
+      expect(find.text('QUICK CATEGORIES'), findsOneWidget);
 
-      // Switch to Search tab & play a track
+      // Switch to Search tab & check Import / Browse Versions mockup blocks
       await tester.tap(find.text('Search'));
       await tester.pumpAndSettle();
+      expect(find.text('Import YouTube / Text Playlist'), findsOneWidget);
+      expect(find.text('BROWSE VERSIONS'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Starlight');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
@@ -230,13 +235,23 @@ void main() {
       // Persistent mini-player appears
       expect(find.byKey(const Key('mini_player_bar')), findsOneWidget);
 
-      // Switch to Library tab -> mini-player stays visible
+      // Switch to Library tab -> mockup segments visible & mini-player persists
       await tester.tap(find.text('Library'));
       await tester.pumpAndSettle();
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Offline Only'), findsOneWidget);
+      expect(find.text('Playlists'), findsOneWidget);
       expect(find.byKey(const Key('mini_player_bar')), findsOneWidget);
 
       // Tapping mini-player opens Now Playing
-      await tester.tap(find.byKey(const Key('mini_player_bar')));
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byKey(const Key('mini_player_bar')),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('now_playing_screen')), findsOneWidget);
     },

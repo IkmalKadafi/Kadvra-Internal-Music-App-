@@ -3,15 +3,30 @@ import 'package:material_ui/material_ui.dart';
 class KadvraTheme {
   const KadvraTheme._();
 
-  static const Color obsidianBackground = Color(0xFF0D0E12);
-  static const Color surfaceCard = Color(0xFF171920);
-  static const Color surfaceElevated = Color(0xFF1F222C);
-  static const Color defaultSeed = Color(0xFF7C8CFF);
+  static const Color obsidianBackground = Color(0xFF0B0C0E);
+  static const Color surfaceCard = Color(0xFF15171C);
+  static const Color surfaceElevated = Color(0xFF1F222A);
+  static const Color borderSubtle = Color(0xFF262A34);
+  static const Color acidLime = Color(0xFFC8E64C);
+  static const Color textMuted = Color(0xFF8E939E);
+  static const Color navBackground = Color(0xFF0F1014);
+
+  static const TextStyle sectionHeaderStyle = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 1.1,
+    color: textMuted,
+  );
 
   static ColorScheme get defaultColorScheme => ColorScheme.fromSeed(
-    seedColor: defaultSeed,
+    seedColor: acidLime,
     brightness: Brightness.dark,
+    primary: acidLime,
+    onPrimary: obsidianBackground,
     surface: surfaceCard,
+    onSurface: const Color(0xFFF3F4F6),
+    onSurfaceVariant: textMuted,
+    outlineVariant: borderSubtle,
   );
 
   static ThemeData buildTheme({ColorScheme? colorScheme}) {
@@ -32,23 +47,16 @@ class KadvraTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+          side: const BorderSide(color: borderSubtle),
         ),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF111319),
-        indicatorColor: scheme.primary.withValues(alpha: 0.22),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-          );
-        }),
+      dividerTheme: const DividerThemeData(
+        color: borderSubtle,
+        thickness: 1,
+        space: 1,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Color(0xFF14161D),
+        backgroundColor: Color(0xFF13151A),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -72,7 +80,10 @@ class KadvraTheme {
         provider: NetworkImage(artworkUrl),
         brightness: Brightness.dark,
       );
-      return extracted;
+      return extracted.copyWith(
+        surface: surfaceCard,
+        outlineVariant: borderSubtle,
+      );
     } catch (_) {
       return defaultColorScheme;
     }

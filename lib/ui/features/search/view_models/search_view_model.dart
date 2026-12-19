@@ -10,6 +10,9 @@ class SearchViewModel extends ChangeNotifier {
   List<Track> _results = const [];
   List<Track> get results => List.unmodifiable(_results);
 
+  List<String> _recentSearches = const [];
+  List<String> get recentSearches => List.unmodifiable(_recentSearches);
+
   bool _isSearching = false;
   bool get isSearching => _isSearching;
 
@@ -29,6 +32,11 @@ class SearchViewModel extends ChangeNotifier {
       return;
     }
 
+    _recentSearches = [
+      trimmed,
+      ..._recentSearches.where((q) => q.toLowerCase() != trimmed.toLowerCase()),
+    ].take(8).toList();
+
     _isSearching = true;
     _errorMessage = null;
     notifyListeners();
@@ -41,5 +49,12 @@ class SearchViewModel extends ChangeNotifier {
       _isSearching = false;
       notifyListeners();
     }
+  }
+
+  void clearSearch() {
+    _lastQuery = '';
+    _results = const [];
+    _errorMessage = null;
+    notifyListeners();
   }
 }
